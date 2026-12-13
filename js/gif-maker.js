@@ -46,7 +46,8 @@ function getScaledSize(srcW, srcH, maxDim = 480) {
 }
 
 function encodeFramesToGif(gifenc, framesImageData, width, height, delay) {
-  const { GIFEncoder, quantize, applyPalette } = gifenc;
+  const lib = typeof gifenc.GIFEncoder === 'function' ? gifenc : (gifenc.default || gifenc);
+  const { GIFEncoder, quantize, applyPalette } = lib;
   const gif = GIFEncoder();
 
   for (const data of framesImageData) {
