@@ -7,6 +7,11 @@ import {
   generateWithPollinations,
   inpaintWithHuggingFace
 } from './ai-generative.js';
+import {
+  createAnimatedGifFromCanvas,
+  captureCanvasFrame,
+  createGifFromCapturedFrames
+} from './gif-maker.js';
 
 const SWATCH_COLORS = [
   '#000000', '#ffffff', '#64748b', '#ef4444', '#f97316', '#eab308',
@@ -167,6 +172,7 @@ colorPicker.addEventListener('input', (e) => {
 brushSize.addEventListener('input', (e) => {
   editor.brushSize = Number(e.target.value);
   brushSizeValue.textContent = `${editor.brushSize} px`;
+  editor.showSizePreview();
 });
 
 fillShapes.addEventListener('change', (e) => {
@@ -217,6 +223,12 @@ overlayCanvas.addEventListener('pointerup', (e) => {
     cropper.endPointer();
   } else {
     editor.endPointer(x, y);
+  }
+});
+
+overlayCanvas.addEventListener('pointerleave', () => {
+  if (!editor.isDrawing && editor.tool !== 'crop') {
+    editor.clearOverlay();
   }
 });
 
@@ -345,7 +357,7 @@ document.getElementById('downloadMenu').addEventListener('click', async (e) => {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `paint-ia-${Date.now()}.${ext}`;
+  a.download = `artelibre-${Date.now()}.${ext}`;
   a.click();
   URL.revokeObjectURL(url);
   downloadDropdown.classList.remove('open');
@@ -566,3 +578,129 @@ btnInstallPwa.addEventListener('click', async () => {
 
 // Ajuste inicial del lienzo al tamaño de la ventana
 editor.fitToViewport();
+
+// Modo Ayuda Interactiva (?)
+let helpModeActive = false;
+const btnHelpMode = document.getElementById('btnHelpMode');
+const btnExitHelp = document.getElementById('btnExitHelp');
+const helpBanner = document.getElementById('helpBanner');
+const helpBannerText = document.getElementById('helpBannerText');
+
+function setHelpMode(enabled) {
+  helpModeActive = enabled;
+  btnHelpMode.classList.toggle('active', enabled);
+  helpBanner.classList.toggle('hidden', !enabled);
+  document.body.classList.toggle('help-mode-active', enabled);
+  if (enabled) {
+    helpBannerText.innerHTML =
+      'Toca o pasa el cursor sobre cualquier herramienta o botón para saber cómo se usa. Vuelve a pulsar <strong>❓ Ayuda</strong> para desactivarlo.';
+  }
+}
+
+btnHelpMode.addEventListener('click', (e) => {
+  e.stopPropagation();
+  setHelpMode(!helpModeActive);
+});
+
+btnExitHelp.addEventListener('click', () => setHelpMode(false));
+
+document.addEventListener('mouseover', (e) => {
+  if (!helpModeActive) return;
+  const target = e.target.closest('[data-help]');
+  if (target) {
+    helpBannerText.textContent = target.dataset.help;
+  }
+});
+
+document.addEventListener(
+  'click',
+  (e) => {
+    if (!helpModeActive) return;
+    if (e.target.closest('#btnHelpMode') || e.target.closest('#btnExitHelp')) return;
+    const target = e.target.closest('[data-help]');
+    if (target) {
+      e.preventDefault();
+      e.stopPropagation();
+      helpBannerText.textContent = target.dataset.help;
+      showToast(target.dataset.help, 'info');
+    }
+  },
+  true
+);
+
+// Creador de GIF animado
+const gifPrompt = document.getElementById('gifPrompt');
+const gifSpeed = document.getElementById('gifSpeed');
+const gifMode = document.getElementById('gifMode');
+const manualFramesBar = document.getElementById('manualFramesBar');
+const gifFrameCount = document.getElementById('gifFrameCount');
+const gifFrameCountBtn = document.getElementById('gifFrameCountBtn');
+const btnCreateGif = document.getElementById('btnCreateGif');
+const gifPreviewBox = document.getElementById('gifPreviewBox');
+const gifPreviewImg = document.getElementById('gifPreviewImg');
+const gifSummaryText = document.getElementById('gifSummaryText');
+const btnDownloadGif = document.getElementById('btnDownloadGif');
+
+let capturedGifFrames = [];
+let currentGifUrl = null;
+
+function updateFrameCounts() {
+  gifFrameCount.textContent = String(capturedGifFrames.length);
+  gifFrameCountBtn.textContent = String(capturedGifFrames.length);
+}
+
+document.getElementById('gifPresets').addEventListener('click', (e) => {
+  const chip = e.target.closest('.chip-btn');
+  if (!chip) return;
+  gifPrompt.value = chip.dataset.preset;
+  gifMode.value = 'auto';
+  manualFramesBar.classList.add('hidden');
+});
+
+gifMode.addEventListener('change', () => {
+  manualFramesBar.classList.toggle('hidden', gifMode.value !== 'frames');
+});
+
+document.getElementById('btnAddGifFrame').addEventListener('click', () => {
+  capturedGifFrames.push(captureCanvasFrame(mainCanvas));
+  updateFrameCounts();
+  showToast(`Fotograma ${capturedGifFrames.length} capturado.`, 'success');
+});
+
+document.getElementById('btnClearGifFrames').addEventListener('click', () => {
+  capturedGifFrames = [];
+  updateFrameCounts();
+  showToast('Fotogramas capturados limpiados.');
+});
+
+btnCreateGif.addEventListener('click', async () => {
+  btnCreateGif.disabled = true;
+  btnCreateGif.textContent = '⏳ Creando GIF...';
+  try {
+    const result =
+      gifMode.value === 'frames'
+        ? await createGifFromCapturedFrames(capturedGifFrames, gifSpeed.value)
+        : await createAnimatedGifFromCanvas(mainCanvas, gifPrompt.value, gifSpeed.value);
+
+    if (currentGifUrl) URL.revokeObjectURL(currentGifUrl);
+    currentGifUrl = URL.createObjectURL(result.blob);
+    gifPreviewImg.src = currentGifUrl;
+    gifSummaryText.textContent = result.summary;
+    gifPreviewBox.classList.remove('hidden');
+    showToast('¡GIF generado! Ya puedes previsualizarlo y descargarlo.', 'success');
+  } catch (err) {
+    showToast(err.message || 'No se pudo generar el GIF.', 'error');
+  } finally {
+    btnCreateGif.disabled = false;
+    btnCreateGif.textContent = '🎬 Crear GIF ahora';
+  }
+});
+
+btnDownloadGif.addEventListener('click', () => {
+  if (!currentGifUrl) return;
+  const a = document.createElement('a');
+  a.href = currentGifUrl;
+  a.download = `artelibre-${Date.now()}.gif`;
+  a.click();
+  showToast('GIF descargado correctamente.', 'success');
+});

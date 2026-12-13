@@ -1,4 +1,4 @@
-const CACHE_NAME = 'paint-ia-pwa-v1';
+const CACHE_NAME = 'artelibre-pwa-v2';
 const APP_SHELL = [
   './',
   './index.html',
@@ -11,7 +11,8 @@ const APP_SHELL = [
   './js/canvas.js',
   './js/crop.js',
   './js/ai-local.js',
-  './js/ai-generative.js'
+  './js/ai-generative.js',
+  './js/gif-maker.js'
 ];
 
 self.addEventListener('install', (event) => {
@@ -40,7 +41,6 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // No cachear llamadas a APIs externas de IA generativa
   if (
     url.hostname.includes('pollinations.ai') ||
     url.hostname.includes('huggingface.co')
@@ -48,7 +48,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Estrategia Cache-First para el App Shell local
   if (url.origin === self.location.origin) {
     event.respondWith(
       caches.match(request).then((cached) => {

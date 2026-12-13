@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Paint IA Studio — Editor de Imagen e IA</title>
-  <meta name="description" content="Aplicación web progresiva tipo MS Paint con recorte, herramientas de dibujo, OCR, eliminación de fondo e IA generativa." />
+  <title>ArteLibre — Estudio de Dibujo, GIF e IA</title>
+  <meta name="description" content="ArteLibre: editor tipo MS Paint fácil de usar con vista previa en vivo, recorte, creador de GIFs e inteligencia artificial." />
   <meta name="theme-color" content="#3b82f6" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
@@ -16,37 +16,37 @@
     <!-- Barra Superior -->
     <header class="topbar">
       <div class="topbar-brand">
-        <img src="./icons/icon.svg" alt="Paint IA" class="brand-logo" />
-        <span class="brand-title">Paint IA</span>
+        <img src="./icons/icon.svg" alt="ArteLibre" class="brand-logo" />
+        <span class="brand-title">ArteLibre</span>
       </div>
 
       <div class="topbar-actions">
-        <button id="btnNew" class="btn btn-ghost" title="Nuevo lienzo">
+        <button id="btnNew" class="btn btn-ghost" data-help="Nuevo lienzo: Crea una hoja en blanco (o transparente) con el tamaño en píxeles que elijas." title="Nuevo lienzo">
           <span class="icon">📄</span><span class="btn-label">Nuevo</span>
         </button>
 
-        <label for="fileInput" class="btn btn-ghost" title="Subir imagen desde el dispositivo">
+        <label for="fileInput" class="btn btn-ghost" data-help="Subir imagen: Abre una foto o dibujo desde tu computadora o celular para editarlo o hacer un GIF." title="Subir imagen desde el dispositivo">
           <span class="icon">📁</span><span class="btn-label">Subir</span>
         </label>
         <input id="fileInput" type="file" accept="image/*" hidden />
 
-        <button id="btnPaste" class="btn btn-ghost" title="Pegar imagen del portapapeles (Ctrl+V)">
+        <button id="btnPaste" class="btn btn-ghost" data-help="Pegar imagen: Pega directamente una captura de pantalla o imagen que hayas copiado (también funciona con Ctrl+V)." title="Pegar imagen del portapapeles (Ctrl+V)">
           <span class="icon">📋</span><span class="btn-label">Pegar</span>
         </button>
 
         <div class="divider-v"></div>
 
-        <button id="btnUndo" class="btn btn-ghost" title="Deshacer (Ctrl+Z)" disabled>
+        <button id="btnUndo" class="btn btn-ghost" data-help="Deshacer (Ctrl+Z): Vuelve un paso atrás si te equivocaste en un trazo, recorte o edición." title="Deshacer (Ctrl+Z)" disabled>
           <span class="icon">↩️</span><span class="btn-label">Deshacer</span>
         </button>
-        <button id="btnRedo" class="btn btn-ghost" title="Rehacer (Ctrl+Y)" disabled>
+        <button id="btnRedo" class="btn btn-ghost" data-help="Rehacer (Ctrl+Y): Recupera el paso que acabas de deshacer." title="Rehacer (Ctrl+Y)" disabled>
           <span class="icon">↪️</span><span class="btn-label">Rehacer</span>
         </button>
 
         <div class="divider-v"></div>
 
         <div class="dropdown" id="downloadDropdown">
-          <button id="btnDownloadToggle" class="btn btn-primary" title="Descargar imagen">
+          <button id="btnDownloadToggle" class="btn btn-primary" data-help="Descargar: Guarda tu dibujo terminado en formato PNG (mantiene transparencia), JPG o WebP." title="Descargar imagen">
             <span class="icon">💾</span><span class="btn-label">Descargar ▾</span>
           </button>
           <div class="dropdown-menu" id="downloadMenu">
@@ -58,20 +58,32 @@
       </div>
 
       <div class="topbar-right">
-        <button id="btnInstallPwa" class="btn btn-accent hidden" title="Instalar aplicación">
+        <button id="btnHelpMode" class="btn btn-help" data-help="Botón de Ayuda (?): Mientras esté encendido, toca cualquier botón o herramienta para leer cómo se usa. Vuelve a tocar (?) para apagarlo." title="Modo Ayuda interactiva (?)">
+          <span class="icon">❓</span><span class="btn-label">Ayuda</span>
+        </button>
+        <button id="btnInstallPwa" class="btn btn-accent hidden" data-help="Instalar app: Instala ArteLibre en tu PC o celular como aplicación independiente." title="Instalar aplicación">
           <span class="icon">📲</span><span class="btn-label">Instalar</span>
         </button>
-        <button id="btnSettings" class="btn btn-ghost" title="Ajustes de API e IA">
+        <button id="btnSettings" class="btn btn-ghost" data-help="Ajustes: Configura tu API Key gratuita de Hugging Face para usar la edición con Máscara IA." title="Ajustes de API e IA">
           <span class="icon">⚙️</span>
         </button>
-        <button id="btnTheme" class="btn btn-ghost" title="Cambiar tema claro/oscuro">
+        <button id="btnTheme" class="btn btn-ghost" data-help="Tema Claro/Oscuro: Cambia los colores de la interfaz entre modo noche y modo día." title="Cambiar tema claro/oscuro">
           <span class="icon" id="themeIcon">☀️</span>
         </button>
-        <button id="btnToggleRightPanel" class="btn btn-ghost mobile-only" title="Panel de IA">
+        <button id="btnToggleRightPanel" class="btn btn-ghost mobile-only" title="Panel de IA y GIF">
           <span class="icon">✨</span>
         </button>
       </div>
     </header>
+
+    <!-- Banner de Modo Ayuda Interactiva -->
+    <div id="helpBanner" class="help-banner hidden" role="status">
+      <div class="help-banner-content">
+        <span class="help-badge">❓ Modo Ayuda Activo</span>
+        <span id="helpBannerText">Toca o pasa el cursor sobre cualquier herramienta o botón para ver cómo se usa. Vuelve a pulsar <strong>❓ Ayuda</strong> para salir.</span>
+      </div>
+      <button id="btnExitHelp" class="btn btn-sm btn-ghost">✕ Salir de ayuda</button>
+    </div>
 
     <!-- Área Principal -->
     <div class="workspace">
@@ -80,22 +92,22 @@
         <div class="tool-section">
           <span class="section-label">Herramientas</span>
           <div class="tool-grid" id="toolGrid">
-            <button class="tool-btn active" data-tool="brush" title="Pincel (B)">🖌️<span>Pincel</span></button>
-            <button class="tool-btn" data-tool="pencil" title="Lápiz (P)">✏️<span>Lápiz</span></button>
-            <button class="tool-btn" data-tool="eraser" title="Borrador (E)">🧽<span>Borrador</span></button>
-            <button class="tool-btn" data-tool="fill" title="Bote de pintura (G)">🪣<span>Relleno</span></button>
-            <button class="tool-btn" data-tool="line" title="Línea (L)">📏<span>Línea</span></button>
-            <button class="tool-btn" data-tool="rect" title="Rectángulo (R)">⬜<span>Rect.</span></button>
-            <button class="tool-btn" data-tool="circle" title="Círculo / Elipse (C)">⭕<span>Círculo</span></button>
-            <button class="tool-btn" data-tool="arrow" title="Flecha (A)">➡️<span>Flecha</span></button>
-            <button class="tool-btn" data-tool="text" title="Texto (T)">🔤<span>Texto</span></button>
-            <button class="tool-btn" data-tool="eyedropper" title="Cuentagotas (I)">💧<span>Gotero</span></button>
-            <button class="tool-btn" data-tool="crop" title="Recortar (X)">✂️<span>Recortar</span></button>
-            <button class="tool-btn tool-btn-ai" data-tool="mask" title="Pincel de Máscara IA (M)">🎭<span>Máscara</span></button>
+            <button class="tool-btn active" data-tool="brush" data-help="Pincel (B): Dibuja trazos suaves del grosor y color elegidos. Verás un círculo transparente en el lienzo antes de pintar." title="Pincel (B)">🖌️<span>Pincel</span></button>
+            <button class="tool-btn" data-tool="pencil" data-help="Lápiz (P): Dibuja líneas finas y precisas, ideal para bocetos y detalles pequeños." title="Lápiz (P)">✏️<span>Lápiz</span></button>
+            <button class="tool-btn" data-tool="eraser" data-help="Borrador (E): Borra partes del dibujo dejándolas transparentes. Su círculo de vista previa te muestra exactamente qué borrarás." title="Borrador (E)">🧽<span>Borrador</span></button>
+            <button class="tool-btn" data-tool="fill" data-help="Bote de pintura (G): Rellena automáticamente toda un área del mismo color con un solo clic." title="Bote de pintura (G)">🪣<span>Relleno</span></button>
+            <button class="tool-btn" data-tool="line" data-help="Línea (L): Haz clic y arrastra para trazar una línea recta. Verás cómo queda antes de soltar." title="Línea (L)">📏<span>Línea</span></button>
+            <button class="tool-btn" data-tool="rect" data-help="Rectángulo (R): Arrastra para dibujar cuadrados o rectángulos. Activa 'Rellenar formas' si lo quieres pintado por dentro." title="Rectángulo (R)">⬜<span>Rect.</span></button>
+            <button class="tool-btn" data-tool="circle" data-help="Círculo / Elipse (C): Arrastra para crear círculos u óvalos con vista previa en tiempo real." title="Círculo / Elipse (C)">⭕<span>Círculo</span></button>
+            <button class="tool-btn" data-tool="arrow" data-help="Flecha (A): Arrastra desde el inicio hasta la punta para señalar algo en tu imagen." title="Flecha (A)">➡️<span>Flecha</span></button>
+            <button class="tool-btn" data-tool="text" data-help="Texto (T): Haz clic donde quieras escribir, redacta tu texto y pulsa Aplicar." title="Texto (T)">🔤<span>Texto</span></button>
+            <button class="tool-btn" data-tool="eyedropper" data-help="Cuentagotas (I): Toca cualquier parte de la imagen para copiar exactamente ese color." title="Cuentagotas (I)">💧<span>Gotero</span></button>
+            <button class="tool-btn" data-tool="crop" data-help="Recortar (X): Ajusta el recuadro sobre el lienzo con guías de tercios, elige proporción (Libre, 1:1, 16:9, 4:3) y pulsa Aplicar." title="Recortar (X)">✂️<span>Recortar</span></button>
+            <button class="tool-btn tool-btn-ai" data-tool="mask" data-help="Pincel de Máscara IA (M): Pinta de morado la zona que quieres que la Inteligencia Artificial modifique." title="Pincel de Máscara IA (M)">🎭<span>Máscara</span></button>
           </div>
         </div>
 
-        <div class="tool-section">
+        <div class="tool-section" data-help="Color: Elige cualquier color con el selector o toca uno de los cuadros rápidos.">
           <span class="section-label">Color</span>
           <div class="color-picker-row">
             <input type="color" id="colorPicker" value="#3b82f6" title="Selector de color" />
@@ -104,19 +116,19 @@
           <div class="swatches" id="colorSwatches"></div>
         </div>
 
-        <div class="tool-section">
+        <div class="tool-section" data-help="Grosor: Desliza para agrandar o achicar el pincel, borrador o formas. Mientras lo mueves verás un círculo transparente en el centro del lienzo mostrando el tamaño real.">
           <div class="range-header">
             <span class="section-label">Grosor</span>
             <span id="brushSizeValue" class="mono-tag">8 px</span>
           </div>
-          <input type="range" id="brushSize" min="1" max="60" value="8" />
+          <input type="range" id="brushSize" min="1" max="80" value="8" />
           <label class="checkbox-row">
             <input type="checkbox" id="fillShapes" />
             <span>Rellenar formas</span>
           </label>
         </div>
 
-        <div class="tool-section">
+        <div class="tool-section" data-help="Zoom: Acerca (+) o aleja (−) el lienzo para trabajar con comodidad, o pulsa 'Ajustar vista' para centrarlo.">
           <span class="section-label">Zoom</span>
           <div class="zoom-controls">
             <button id="btnZoomOut" class="btn btn-sm" title="Alejar">−</button>
@@ -132,15 +144,15 @@
         <!-- Barra Contextual de Recorte -->
         <div id="cropToolbar" class="crop-toolbar hidden">
           <span class="crop-title">✂️ Recorte:</span>
-          <div class="crop-ratios">
+          <div class="crop-ratios" data-help="Proporción de recorte: Elige Libre o una proporción fija (1:1 cuadrado, 16:9 panorámico, 4:3 clásico).">
             <button class="btn btn-sm active" data-ratio="free">Libre</button>
             <button class="btn btn-sm" data-ratio="1:1">1:1</button>
             <button class="btn btn-sm" data-ratio="16:9">16:9</button>
             <button class="btn btn-sm" data-ratio="4:3">4:3</button>
           </div>
           <div class="crop-actions">
-            <button id="btnApplyCrop" class="btn btn-sm btn-primary">✓ Aplicar</button>
-            <button id="btnCancelCrop" class="btn btn-sm btn-ghost">✕ Cancelar</button>
+            <button id="btnApplyCrop" class="btn btn-sm btn-primary" data-help="Aplicar recorte: Recorta definitivamente el lienzo al área seleccionada.">✓ Aplicar</button>
+            <button id="btnCancelCrop" class="btn btn-sm btn-ghost" data-help="Cancelar recorte: Sale del modo recorte sin modificar la imagen.">✕ Cancelar</button>
           </div>
         </div>
 
@@ -167,8 +179,61 @@
         </footer>
       </main>
 
-      <!-- Panel Derecho: IA Local y Estudio Generativo -->
-      <aside class="sidebar-right" id="sidebarRight" aria-label="Herramientas de Inteligencia Artificial">
+      <!-- Panel Derecho: GIF, IA Local y Estudio Generativo -->
+      <aside class="sidebar-right" id="sidebarRight" aria-label="Creador de GIF y Herramientas de IA">
+        <!-- Creador de GIF Animado -->
+        <section class="panel-card" data-help="Creador de GIF: Convierte la imagen del lienzo en un GIF animado describiendo cómo quieres que se mueva o capturando varios fotogramas.">
+          <div class="panel-header">
+            <h2>🎞️ Creador de GIF</h2>
+            <span class="badge badge-gif">Animación</span>
+          </div>
+
+          <label for="gifPrompt" class="small-label">Dime cómo quieres hacer el GIF:</label>
+          <textarea id="gifPrompt" rows="2" data-help="Instrucción del GIF: Escribe qué efecto quieres (ej: 'que haga zoom suave y brille', 'que gire lento', 'que rebote rápido', 'efecto temblor')." placeholder="Ej: que haga zoom suave y brille, que gire, que rebote..."></textarea>
+
+          <div class="preset-chips" id="gifPresets">
+            <button type="button" class="chip-btn" data-preset="latido suave">💓 Latido</button>
+            <button type="button" class="chip-btn" data-preset="girar 360">🔄 Girar</button>
+            <button type="button" class="chip-btn" data-preset="rebotar">🏀 Rebotar</button>
+            <button type="button" class="chip-btn" data-preset="temblor rápido">⚡ Temblor</button>
+            <button type="button" class="chip-btn" data-preset="brillo neón multicolor">🌈 Neón</button>
+            <button type="button" class="chip-btn" data-preset="deslizar lateral">↔️ Deslizar</button>
+          </div>
+
+          <div class="form-row">
+            <div>
+              <label for="gifSpeed" class="small-label">Velocidad:</label>
+              <select id="gifSpeed" class="select-sm" data-help="Velocidad del GIF: Controla qué tan rápido se reproduce la animación.">
+                <option value="slow">Lenta</option>
+                <option value="normal" selected>Normal</option>
+                <option value="fast">Rápida</option>
+              </select>
+            </div>
+            <div>
+              <label for="gifMode" class="small-label">Origen:</label>
+              <select id="gifMode" class="select-sm" data-help="Origen del GIF: 'Animar imagen actual' aplica tu descripción sobre el lienzo; 'Fotogramas manuales' usa los cuadros que captures.">
+                <option value="auto">Animar imagen</option>
+                <option value="frames">Mis fotogramas (<span id="gifFrameCount">0</span>)</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="manualFramesBar" class="manual-frames-bar hidden">
+            <button id="btnAddGifFrame" class="btn btn-sm btn-secondary" data-help="Capturar fotograma: Guarda el dibujo actual del lienzo como un cuadro más de tu GIF.">➕ Capturar lienzo</button>
+            <button id="btnClearGifFrames" class="btn btn-sm btn-ghost" data-help="Limpiar fotogramas: Borra los cuadros capturados para empezar de nuevo.">🗑️ Limpiar (<span id="gifFrameCountBtn">0</span>)</button>
+          </div>
+
+          <button id="btnCreateGif" class="btn btn-primary btn-full" data-help="Generar GIF: Crea la animación según tus indicaciones y muestra la vista previa para descargarla.">
+            🎬 Crear GIF ahora
+          </button>
+
+          <div id="gifPreviewBox" class="gif-preview-box hidden">
+            <img id="gifPreviewImg" alt="Vista previa del GIF" />
+            <p id="gifSummaryText" class="hint-text"></p>
+            <button id="btnDownloadGif" class="btn btn-sm btn-accent btn-full" data-help="Descargar GIF: Guarda el archivo .gif animado en tu dispositivo.">💾 Descargar .GIF</button>
+          </div>
+        </section>
+
         <!-- IA Local -->
         <section class="panel-card">
           <div class="panel-header">
@@ -189,12 +254,12 @@
           <div class="ai-block">
             <div class="ai-row-between">
               <label for="ocrScope" class="small-label">Ámbito OCR:</label>
-              <select id="ocrScope" class="select-sm">
+              <select id="ocrScope" class="select-sm" data-help="Ámbito OCR: Elige si quieres leer el texto de toda la imagen o solo del área que marcaste con Recortar.">
                 <option value="full">Toda la imagen</option>
                 <option value="crop">Área recortada</option>
               </select>
             </div>
-            <button id="btnOcr" class="btn btn-secondary btn-full">
+            <button id="btnOcr" class="btn btn-secondary btn-full" data-help="Extraer texto (OCR): Lee automáticamente el texto que aparece en tu imagen (español e inglés) para que puedas copiarlo.">
               🔍 Extraer texto (OCR)
             </button>
             <div id="ocrResultBox" class="ocr-result hidden">
@@ -206,10 +271,9 @@
           <div class="divider-h"></div>
 
           <div class="ai-block">
-            <button id="btnRemoveBg" class="btn btn-secondary btn-full">
+            <button id="btnRemoveBg" class="btn btn-secondary btn-full" data-help="Quitar fondo: Detecta el objeto o persona principal y borra el fondo dejándolo transparente (ideal para stickers o PNG).">
               🪄 Quitar fondo (Transparencia)
             </button>
-            <p class="hint-text">Carga bajo demanda de Tesseract.js (spa/eng) y @imgly/background-removal.</p>
           </div>
         </section>
 
@@ -220,8 +284,8 @@
           </div>
 
           <div class="tabs">
-            <button class="tab-btn active" data-tab="create">Crear imagen</button>
-            <button class="tab-btn" data-tab="edit">Editar zona (Máscara)</button>
+            <button class="tab-btn active" data-tab="create" data-help="Crear imagen: Genera una imagen nueva desde cero escribiendo una descripción.">Crear imagen</button>
+            <button class="tab-btn" data-tab="edit" data-help="Editar zona (Máscara): Pinta sobre una parte de tu imagen y pídele a la IA que la cambie.">Editar zona (Máscara)</button>
           </div>
 
           <!-- Pestaña Crear Imagen -->
@@ -247,16 +311,15 @@
               </div>
             </div>
 
-            <button id="btnGenerateImage" class="btn btn-primary btn-full">
+            <button id="btnGenerateImage" class="btn btn-primary btn-full" data-help="Generar con Pollinations.ai: Crea gratis una imagen con IA y la coloca directo en tu lienzo sin pedir API key.">
               🎨 Generar con Pollinations.ai
             </button>
-            <p class="hint-text">Gratuito, sin API key requerida.</p>
           </div>
 
           <!-- Pestaña Editar Zona (Máscara IA) -->
           <div class="tab-content" id="tabEdit">
             <div class="mask-controls">
-              <button id="btnSelectMaskTool" class="btn btn-secondary btn-full">
+              <button id="btnSelectMaskTool" class="btn btn-secondary btn-full" data-help="Activar Pincel de Máscara: Pinta sobre la zona del lienzo que quieres modificar con IA.">
                 🎭 Activar Pincel de Máscara
               </button>
               <button id="btnClearMask" class="btn btn-sm btn-ghost btn-full">
@@ -272,7 +335,7 @@
               <button id="btnOpenSettingsInline" class="link-btn">Configurar</button>
             </div>
 
-            <button id="btnInpaint" class="btn btn-primary btn-full">
+            <button id="btnInpaint" class="btn btn-primary btn-full" data-help="Aplicar edición IA: Envía tu imagen y la máscara pintada a Hugging Face para transformar solo esa zona.">
               🪄 Aplicar edición IA (Hugging Face)
             </button>
           </div>

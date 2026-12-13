@@ -736,6 +736,107 @@ input[type="password"] {
   border-left-color: var(--success);
 }
 
+/* Botón y Banner de Ayuda Interactiva */
+.btn-help {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: var(--text-primary);
+}
+
+.btn-help.active {
+  background: #f59e0b;
+  color: #0f172a;
+  font-weight: 700;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.3);
+}
+
+.help-banner {
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.2), rgba(59, 130, 246, 0.16));
+  border-bottom: 1px solid rgba(245, 158, 11, 0.45);
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.85rem;
+  z-index: 19;
+}
+
+.help-banner-content {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.help-badge {
+  background: #f59e0b;
+  color: #0f172a;
+  font-weight: 700;
+  font-size: 0.74rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+body.help-mode-active [data-help] {
+  cursor: help !important;
+}
+
+body.help-mode-active [data-help]:hover {
+  outline: 2px dashed #f59e0b;
+  outline-offset: 2px;
+}
+
+/* Creador de GIF */
+.badge-gif {
+  background: rgba(59, 130, 246, 0.18);
+  color: var(--accent);
+}
+
+.preset-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.chip-btn {
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+
+.chip-btn:hover {
+  border-color: var(--accent);
+  background: var(--bg-elevated);
+}
+
+.manual-frames-bar {
+  display: flex;
+  gap: 6px;
+}
+
+.gif-preview-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-color);
+}
+
+.gif-preview-box img {
+  width: 100%;
+  max-height: 180px;
+  object-fit: contain;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-panel);
+}
+
 .hidden {
   display: none !important;
 }

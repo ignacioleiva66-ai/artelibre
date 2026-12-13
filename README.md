@@ -1,12 +1,16 @@
-# 🎨 Paint IA Studio (PWA)
+# 🎨 ArteLibre (PWA)
 
-Aplicación web progresiva (PWA) tipo MS Paint con herramientas de dibujo en HTML5 Canvas, recorte interactivo, inteligencia artificial local en el navegador e integración de IA generativa. Lista para desplegar como sitio estático en **GitHub Pages** usando rutas relativas (`./`).
+Aplicación web progresiva (PWA) tipo MS Paint fácil de usar, con vista previa en vivo de pinceles y tamaños, herramientas de dibujo en HTML5 Canvas, recorte interactivo, creador de GIFs animados por instrucciones, inteligencia artificial local en el navegador e IA generativa. Lista para desplegar en **GitHub Pages** usando rutas relativas (`./`).
 
 ## ✨ Funcionalidades principales
 
-- **Interfaz y Lienzo**:
+- **Interfaz fácil y Ayuda interactiva (`❓`)**:
   - Tema oscuro y claro, interfaz en español.
+  - Botón **❓ Ayuda**: al activarlo, puedes tocar o pasar el cursor sobre cualquier herramienta o botón para ver cómo se usa hasta que vuelvas a deseleccionarlo.
   - Barra superior: Nuevo lienzo, Subir imagen, Pegar (`Ctrl+V`), Deshacer (`Ctrl+Z`), Rehacer (`Ctrl+Y`) y Descargar en **PNG**, **JPG** o **WebP**.
+  - **Vista previa transparente antes de aplicar**: al mover el cursor sobre el lienzo o al agrandar el deslizador de **Grosor**, verás un círculo transparente con el tamaño real del pincel/borrador/máscara antes de pintar.
+- **Creador de GIF animado**:
+  - Describe con tus palabras cómo quieres el GIF (*"latido suave"*, *"girar 360"*, *"rebotar"*, *"temblor rápido"*, *"brillo neón"*, *"deslizar"*) o captura varios fotogramas del lienzo y descarga tu `.gif`.
   - Herramientas de dibujo: Pincel, Lápiz, Borrador, Bote de pintura, Línea, Rectángulo, Círculo, Flecha, Texto, Cuentagotas, selector de color, grosor y zoom.
   - **Recorte (Crop)** interactivo con marco redimensionable, guías de tercios, proporciones (`Libre`, `1:1`, `16:9`, `4:3`) y botones **Aplicar / Cancelar**.
 - **IA Local en el navegador (carga diferida con barra de progreso)**:

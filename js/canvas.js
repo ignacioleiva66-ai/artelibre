@@ -163,6 +163,79 @@ export class CanvasEditor {
     this.hasMask = false;
   }
 
+  getEffectiveStrokeWidth() {
+    if (this.tool === 'pencil') return Math.max(1, Math.min(4, Math.round(this.brushSize / 4)));
+    if (this.tool === 'mask') return Math.max(10, this.brushSize * 1.8);
+    return this.brushSize;
+  }
+
+  drawToolPreviewAt(x, y, { showLabel = false } = {}) {
+    if (this.tool === 'crop') return;
+    const ctx = this.overlayCtx;
+    ctx.clearRect(0, 0, this.overlayCanvas.width, this.overlayCanvas.height);
+
+    const previewTools = ['brush', 'pencil', 'eraser', 'mask', 'line', 'rect', 'circle', 'arrow'];
+    if (!previewTools.includes(this.tool)) return;
+
+    const strokeW = this.getEffectiveStrokeWidth();
+    const radius = Math.max(1.5, strokeW / 2);
+
+    ctx.save();
+    if (this.tool === 'eraser') {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.85)';
+    } else if (this.tool === 'mask') {
+      ctx.fillStyle = 'rgba(168, 85, 247, 0.35)';
+      ctx.strokeStyle = 'rgba(168, 85, 247, 0.9)';
+    } else {
+      ctx.globalAlpha = 0.35;
+      ctx.fillStyle = this.color;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 0.85;
+      ctx.strokeStyle = '#ffffff';
+    }
+
+    if (this.tool === 'eraser' || this.tool === 'mask') {
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+    }
+
+    ctx.lineWidth = Math.max(1, 1.5 / this.zoom);
+    ctx.stroke();
+
+    if (showLabel) {
+      const label = `${Math.round(strokeW)} px`;
+      ctx.globalAlpha = 0.9;
+      ctx.font = `600 ${Math.max(12, Math.round(13 / this.zoom))}px system-ui, sans-serif`;
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.lineWidth = Math.max(2, 3 / this.zoom);
+      ctx.textAlign = 'center';
+      ctx.strokeText(label, x, y + radius + Math.max(16, 18 / this.zoom));
+      ctx.fillText(label, x, y + radius + Math.max(16, 18 / this.zoom));
+    }
+    ctx.restore();
+  }
+
+  showSizePreview() {
+    if (this.tool === 'crop') return;
+    const cx = Math.round(this.mainCanvas.width / 2);
+    const cy = Math.round(this.mainCanvas.height / 2);
+    this.drawToolPreviewAt(cx, cy, { showLabel: true });
+    clearTimeout(this._sizePreviewTimer);
+    this._sizePreviewTimer = setTimeout(() => {
+      if (!this.isDrawing && this.tool !== 'crop') {
+        this.clearOverlay();
+      }
+    }, 1100);
+  }
+
   startPointer(x, y) {
     if (this.tool === 'eyedropper') {
       this.pickColor(x, y);
@@ -188,16 +261,21 @@ export class CanvasEditor {
   }
 
   movePointer(x, y) {
-    if (!this.isDrawing) return;
+    if (!this.isDrawing) {
+      this.drawToolPreviewAt(x, y);
+      return;
+    }
 
     if (this.tool === 'brush' || this.tool === 'pencil' || this.tool === 'eraser') {
       this.drawFreehandSegment(this.lastX, this.lastY, x, y);
       this.lastX = x;
       this.lastY = y;
+      this.drawToolPreviewAt(x, y);
     } else if (this.tool === 'mask') {
       this.drawMaskSegment(this.lastX, this.lastY, x, y);
       this.lastX = x;
       this.lastY = y;
+      this.drawToolPreviewAt(x, y);
     } else if (['line', 'rect', 'circle', 'arrow'].includes(this.tool)) {
       this.clearOverlay();
       this.drawShape(this.overlayCtx, this.tool, this.startX, this.startY, x, y);
@@ -215,6 +293,7 @@ export class CanvasEditor {
     } else if (['brush', 'pencil', 'eraser'].includes(this.tool)) {
       this.pushHistory();
     }
+    this.drawToolPreviewAt(x, y);
   }
 
   drawFreehandSegment(x1, y1, x2, y2) {

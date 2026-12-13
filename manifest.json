@@ -1,7 +1,7 @@
 {
-  "name": "Paint IA Studio - Editor y Estudio Generativo",
-  "short_name": "Paint IA",
-  "description": "Aplicación web progresiva tipo MS Paint con recorte, herramientas de dibujo e inteligencia artificial local y generativa.",
+  "name": "ArteLibre — Estudio de Dibujo, GIF e IA",
+  "short_name": "ArteLibre",
+  "description": "Editor tipo MS Paint fácil de usar con vista previa en vivo, recorte, creador de GIFs e inteligencia artificial.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
