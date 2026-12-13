@@ -96,10 +96,11 @@
         <div class="tool-section">
           <span class="section-label">Herramientas</span>
           <div class="tool-grid" id="toolGrid">
-            <button class="tool-btn active" data-tool="brush" data-help="Pincel (B): Dibuja trazos suaves del grosor y color elegidos. Verás un círculo transparente en el lienzo antes de pintar." title="Pincel (B)">🖌️<span>Pincel</span></button>
-            <button class="tool-btn" data-tool="pencil" data-help="Lápiz (P): Dibuja líneas finas y precisas, ideal para bocetos y detalles pequeños." title="Lápiz (P)">✏️<span>Lápiz</span></button>
-            <button class="tool-btn" data-tool="eraser" data-help="Borrador (E): Borra partes del dibujo dejándolas transparentes. Su círculo de vista previa te muestra exactamente qué borrarás." title="Borrador (E)">🧽<span>Borrador</span></button>
-            <button class="tool-btn" data-tool="fill" data-help="Bote de pintura (G): Rellena automáticamente toda un área del mismo color con un solo clic." title="Bote de pintura (G)">🪣<span>Relleno</span></button>
+            <button class="tool-btn active" data-tool="brush" data-help="Pincel (B): Dibuja trazos suaves. Usa clic izquierdo para Color 1 y clic derecho para Color 2." title="Pincel (B)">🖌️<span>Pincel</span></button>
+            <button class="tool-btn" data-tool="pencil" data-help="Lápiz (P): Dibuja líneas finas y precisas, ideal para bocetos." title="Lápiz (P)">✏️<span>Lápiz</span></button>
+            <button class="tool-btn" data-tool="spray" data-help="Spray / Aerógrafo: Rocía puntos de pintura dispersos como un aerosol." title="Spray / Aerógrafo">🌫️<span>Spray</span></button>
+            <button class="tool-btn" data-tool="eraser" data-help="Borrador (E): Borra partes del dibujo dejándolas transparentes." title="Borrador (E)">🧽<span>Borrador</span></button>
+            <button class="tool-btn" data-tool="fill" data-help="Bote de pintura (G): Verás un punto de mira exacto donde se rellenará el color (clic izq: Color 1, clic der: Color 2)." title="Bote de pintura (G)">🪣<span>Relleno</span></button>
             <button class="tool-btn" data-tool="line" data-help="Línea (L): Haz clic y arrastra para trazar una línea recta. Verás cómo queda antes de soltar." title="Línea (L)">📏<span>Línea</span></button>
             <button class="tool-btn" data-tool="rect" data-help="Rectángulo (R): Arrastra para dibujar cuadrados o rectángulos. Activa 'Rellenar formas' si lo quieres pintado por dentro." title="Rectángulo (R)">⬜<span>Rect.</span></button>
             <button class="tool-btn" data-tool="circle" data-help="Círculo / Elipse (C): Arrastra para crear círculos u óvalos con vista previa en tiempo real." title="Círculo / Elipse (C)">⭕<span>Círculo</span></button>
@@ -112,10 +113,17 @@
           </div>
         </div>
 
-        <div class="tool-section" data-help="Color: Elige cualquier color con el selector o toca uno de los cuadros rápidos.">
-          <span class="section-label">Color</span>
-          <div class="color-picker-row">
-            <input type="color" id="colorPicker" value="#3b82f6" title="Selector de color" />
+        <div class="tool-section" data-help="Colores 1 y 2: Color 1 se usa con clic izquierdo; Color 2 se usa con clic derecho. En los cuadros rápidos, clic izquierdo cambia Color 1 y clic derecho cambia Color 2.">
+          <span class="section-label">Color (1 Izq / 2 Der)</span>
+          <div class="color-dual-row">
+            <label class="color-slot" title="Color 1 (Clic izquierdo)">
+              <input type="color" id="colorPicker" value="#3b82f6" />
+              <span>1</span>
+            </label>
+            <label class="color-slot" title="Color 2 (Clic derecho)">
+              <input type="color" id="secondaryColorPicker" value="#ffffff" />
+              <span>2</span>
+            </label>
             <span id="colorHex" class="mono-tag">#3B82F6</span>
           </div>
           <div class="swatches" id="colorSwatches"></div>
@@ -182,10 +190,23 @@
             <canvas id="maskCanvas"></canvas>
             <canvas id="overlayCanvas"></canvas>
             <div id="textInputBox" class="text-input-box hidden">
+              <div class="text-drag-bar" id="textDragBar" title="Arrastra para mover el texto">
+                <span>✥ Mover texto</span>
+                <div class="text-controls-mini">
+                  <select id="textFontSelect" title="Tipo de letra">
+                    <option value="system-ui, sans-serif">Moderna</option>
+                    <option value="Georgia, serif">Clásica (Serif)</option>
+                    <option value="'Courier New', monospace">Máquina (Mono)</option>
+                    <option value="cursive">Manuscrita</option>
+                    <option value="Impact, sans-serif">Impacto</option>
+                  </select>
+                  <input type="number" id="textSizeInput" value="28" min="10" max="140" title="Tamaño de letra" />
+                </div>
+              </div>
               <textarea id="canvasTextInput" rows="2" placeholder="Escribe aquí..."></textarea>
               <div class="text-input-actions">
-                <button id="btnConfirmText" class="btn btn-sm btn-primary">Aplicar</button>
-                <button id="btnCancelText" class="btn btn-sm btn-ghost">Cancelar</button>
+                <button id="btnConfirmText" class="btn btn-sm btn-primary">✓ Fijar</button>
+                <button id="btnCancelText" class="btn btn-sm btn-ghost">✕</button>
               </div>
             </div>
           </div>
@@ -256,6 +277,13 @@
             <div id="gifThumbs" class="gif-thumbs"></div>
           </div>
 
+          <div class="gif-source-actions">
+            <label for="gifSingleUpload" class="btn btn-sm btn-secondary" data-help="Subir imagen para animar: Carga una imagen directo al lienzo para convertirla en GIF.">📁 Subir imagen</label>
+            <input id="gifSingleUpload" type="file" accept="image/*" hidden />
+            <button id="btnGifSelectZone" class="btn btn-sm btn-secondary" data-help="Seleccionar zona del lienzo: Marca un recuadro sobre una parte de la imagen (como al recortar) para animar solo esa zona en el GIF.">✂️ Elegir zona</button>
+          </div>
+          <p id="gifZoneBadge" class="hint-text hidden"></p>
+
           <button id="btnCreateGif" class="btn btn-primary btn-full" data-help="Generar GIF: Crea la animación según tus indicaciones y muestra la vista previa para descargarla.">
             🎬 Crear GIF ahora
           </button>
@@ -289,11 +317,14 @@
           <div class="ai-block">
             <div class="ai-row-between">
               <label for="ocrScope" class="small-label">Ámbito OCR:</label>
-              <select id="ocrScope" class="select-sm" data-help="Ámbito OCR: Elige si quieres leer el texto de toda la imagen o solo del área que marcaste con Recortar.">
+              <select id="ocrScope" class="select-sm" data-help="Ámbito OCR: Elige si quieres leer el texto de toda la imagen o solo de una zona seleccionada.">
                 <option value="full">Toda la imagen</option>
-                <option value="crop">Área recortada</option>
+                <option value="crop">Zona seleccionada</option>
               </select>
             </div>
+            <button id="btnOcrSelectZone" class="btn btn-sm btn-secondary btn-full" data-help="Seleccionar zona para OCR: Abre el recuadro de selección sobre el lienzo para marcar exactamente dónde está el texto.">
+              ✂️ Seleccionar zona de texto
+            </button>
             <button id="btnOcr" class="btn btn-secondary btn-full" data-help="Extraer texto (OCR): Lee automáticamente el texto que aparece en tu imagen (español e inglés) para que puedas copiarlo.">
               🔍 Extraer texto (OCR)
             </button>

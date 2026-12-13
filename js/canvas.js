@@ -19,6 +19,8 @@ export class CanvasEditor {
 
     this.tool = 'brush';
     this.color = '#3b82f6';
+    this.secondaryColor = '#ffffff';
+    this.strokeColor = this.color;
     this.brushSize = 8;
     this.fillShapes = false;
     this.zoom = 1;
@@ -190,8 +192,32 @@ export class CanvasEditor {
     const ctx = this.overlayCtx;
     ctx.clearRect(0, 0, this.overlayCanvas.width, this.overlayCanvas.height);
 
-    const previewTools = ['brush', 'pencil', 'eraser', 'mask', 'line', 'rect', 'circle', 'arrow'];
+    const previewTools = ['brush', 'pencil', 'eraser', 'spray', 'fill', 'mask', 'line', 'rect', 'circle', 'arrow'];
     if (!previewTools.includes(this.tool)) return;
+
+    if (this.tool === 'fill') {
+      ctx.save();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(2, 2.5 / this.zoom);
+      ctx.beginPath();
+      ctx.moveTo(x - 10 / this.zoom, y);
+      ctx.lineTo(x + 10 / this.zoom, y);
+      ctx.moveTo(x, y - 10 / this.zoom);
+      ctx.lineTo(x, y + 10 / this.zoom);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = Math.max(1, 1.2 / this.zoom);
+      ctx.stroke();
+
+      ctx.fillStyle = this.color;
+      ctx.beginPath();
+      ctx.arc(x, y, Math.max(3, 4 / this.zoom), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
 
     const strokeW = this.getEffectiveStrokeWidth();
     const radius = Math.max(1.5, strokeW / 2);
@@ -252,13 +278,16 @@ export class CanvasEditor {
     }, 1100);
   }
 
-  startPointer(x, y) {
+  startPointer(x, y, button = 0) {
+    const activeColor = button === 2 ? this.secondaryColor : this.color;
+    this.strokeColor = activeColor;
+
     if (this.tool === 'eyedropper') {
-      this.pickColor(x, y);
+      this.pickColor(x, y, button === 2);
       return;
     }
     if (this.tool === 'fill') {
-      this.floodFill(x, y, this.color);
+      this.floodFill(x, y, activeColor);
       this.pushHistory();
       return;
     }
@@ -271,6 +300,8 @@ export class CanvasEditor {
 
     if (this.tool === 'brush' || this.tool === 'pencil' || this.tool === 'eraser') {
       this.drawFreehandSegment(x, y, x, y);
+    } else if (this.tool === 'spray') {
+      this.drawSpray(x, y);
     } else if (this.tool === 'mask') {
       this.drawMaskSegment(x, y, x, y);
     }
@@ -284,6 +315,11 @@ export class CanvasEditor {
 
     if (this.tool === 'brush' || this.tool === 'pencil' || this.tool === 'eraser') {
       this.drawFreehandSegment(this.lastX, this.lastY, x, y);
+      this.lastX = x;
+      this.lastY = y;
+      this.drawToolPreviewAt(x, y);
+    } else if (this.tool === 'spray') {
+      this.drawSpray(x, y);
       this.lastX = x;
       this.lastY = y;
       this.drawToolPreviewAt(x, y);
@@ -306,10 +342,26 @@ export class CanvasEditor {
       this.clearOverlay();
       this.drawShape(this.ctx, this.tool, this.startX, this.startY, x, y);
       this.pushHistory();
-    } else if (['brush', 'pencil', 'eraser'].includes(this.tool)) {
+    } else if (['brush', 'pencil', 'eraser', 'spray'].includes(this.tool)) {
       this.pushHistory();
     }
     this.drawToolPreviewAt(x, y);
+  }
+
+  drawSpray(x, y) {
+    const radius = Math.max(4, this.brushSize / 2);
+    const density = Math.max(18, Math.round(this.brushSize * 1.6));
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.fillStyle = this.strokeColor;
+    for (let i = 0; i < density; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const dist = Math.random() * radius;
+      const px = x + Math.cos(angle) * dist;
+      const py = y + Math.sin(angle) * dist;
+      ctx.fillRect(px, py, 1.5, 1.5);
+    }
+    ctx.restore();
   }
 
   drawFreehandSegment(x1, y1, x2, y2) {
@@ -323,10 +375,10 @@ export class CanvasEditor {
       ctx.strokeStyle = 'rgba(0,0,0,1)';
       ctx.lineWidth = this.brushSize;
     } else if (this.tool === 'pencil') {
-      ctx.strokeStyle = this.color;
+      ctx.strokeStyle = this.strokeColor;
       ctx.lineWidth = Math.max(1, Math.min(4, Math.round(this.brushSize / 4)));
     } else {
-      ctx.strokeStyle = this.color;
+      ctx.strokeStyle = this.strokeColor;
       ctx.lineWidth = this.brushSize;
     }
 
@@ -354,8 +406,8 @@ export class CanvasEditor {
 
   drawShape(ctx, shape, x1, y1, x2, y2) {
     ctx.save();
-    ctx.strokeStyle = this.color;
-    ctx.fillStyle = this.color;
+    ctx.strokeStyle = this.strokeColor;
+    ctx.fillStyle = this.strokeColor;
     ctx.lineWidth = this.brushSize;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -400,29 +452,33 @@ export class CanvasEditor {
     ctx.restore();
   }
 
-  drawText(text, x, y) {
+  drawText(text, x, y, { fontFamily = 'system-ui, sans-serif', fontSize = null } = {}) {
     if (!text.trim()) return;
-    const fontSize = Math.max(14, this.brushSize * 2.2);
+    const size = fontSize || Math.max(16, this.brushSize * 2.2);
     this.ctx.save();
     this.ctx.fillStyle = this.color;
-    this.ctx.font = `600 ${fontSize}px system-ui, -apple-system, sans-serif`;
+    this.ctx.font = `600 ${size}px ${fontFamily}`;
     this.ctx.textBaseline = 'top';
     const lines = text.split('\n');
     lines.forEach((line, idx) => {
-      this.ctx.fillText(line, x, y + idx * (fontSize * 1.25));
+      this.ctx.fillText(line, x, y + idx * (size * 1.25));
     });
     this.ctx.restore();
     this.pushHistory();
   }
 
-  pickColor(x, y) {
+  pickColor(x, y, isSecondary = false) {
     const px = Math.min(this.mainCanvas.width - 1, Math.max(0, x));
     const py = Math.min(this.mainCanvas.height - 1, Math.max(0, y));
     const [r, g, b, a] = this.ctx.getImageData(px, py, 1, 1).data;
     if (a === 0) return;
     const hex = '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
-    this.color = hex;
-    this.onColorPicked(hex);
+    if (isSecondary) {
+      this.secondaryColor = hex;
+    } else {
+      this.color = hex;
+    }
+    this.onColorPicked(hex, isSecondary);
   }
 
   floodFill(startX, startY, fillHex) {

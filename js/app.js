@@ -23,6 +23,7 @@ const SWATCH_COLORS = [
 const TOOL_LABELS = {
   brush: 'Pincel',
   pencil: 'Lápiz',
+  spray: 'Spray / Aerógrafo',
   eraser: 'Borrador',
   fill: 'Bote de pintura',
   line: 'Línea',
@@ -46,6 +47,7 @@ const canvasViewport = document.getElementById('canvasViewport');
 const btnUndo = document.getElementById('btnUndo');
 const btnRedo = document.getElementById('btnRedo');
 const colorPicker = document.getElementById('colorPicker');
+const secondaryColorPicker = document.getElementById('secondaryColorPicker');
 const colorHex = document.getElementById('colorHex');
 const brushSize = document.getElementById('brushSize');
 const brushSizeInput = document.getElementById('brushSizeInput');
@@ -116,10 +118,15 @@ const editor = new CanvasEditor({
     btnUndo.disabled = !canUndo;
     btnRedo.disabled = !canRedo;
   },
-  onColorPicked: (hex) => {
-    colorPicker.value = hex;
-    colorHex.textContent = hex.toUpperCase();
-    showToast(`Color seleccionado: ${hex.toUpperCase()}`);
+  onColorPicked: (hex, isSecondary) => {
+    if (isSecondary) {
+      secondaryColorPicker.value = hex;
+      showToast(`Color 2 (Der): ${hex.toUpperCase()}`);
+    } else {
+      colorPicker.value = hex;
+      colorHex.textContent = hex.toUpperCase();
+      showToast(`Color 1 (Izq): ${hex.toUpperCase()}`);
+    }
   },
   onStatusChange: ({ width, height, zoom }) => {
     statusDims.textContent = `${width} × ${height} px`;
@@ -190,6 +197,13 @@ SWATCH_COLORS.forEach((hex) => {
     editor.color = hex;
     colorPicker.value = hex;
     colorHex.textContent = hex.toUpperCase();
+    canvasTextInput.style.color = hex;
+  });
+  btn.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    editor.secondaryColor = hex;
+    secondaryColorPicker.value = hex;
+    showToast(`Color 2 (Der): ${hex.toUpperCase()}`);
   });
   swatchesEl.appendChild(btn);
 });
@@ -203,6 +217,11 @@ document.getElementById('toolGrid').addEventListener('click', (e) => {
 colorPicker.addEventListener('input', (e) => {
   editor.color = e.target.value;
   colorHex.textContent = e.target.value.toUpperCase();
+  canvasTextInput.style.color = e.target.value;
+});
+
+secondaryColorPicker.addEventListener('input', (e) => {
+  editor.secondaryColor = e.target.value;
 });
 
 function updateBrushSize(val) {
@@ -225,9 +244,11 @@ document.getElementById('btnZoomIn').addEventListener('click', () => editor.setZ
 document.getElementById('btnZoomOut').addEventListener('click', () => editor.setZoom(editor.zoom - 0.15));
 document.getElementById('btnZoomFit').addEventListener('click', () => editor.fitToViewport());
 
-// Puntero sobre el lienzo
+// Puntero sobre el lienzo (soporta clic izquierdo Color 1 y derecho Color 2)
+overlayCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
 overlayCanvas.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0) return;
+  if (e.button !== 0 && e.button !== 2) return;
   overlayCanvas.setPointerCapture(e.pointerId);
   const { x, y } = editor.getCanvasCoords(e.clientX, e.clientY);
 
@@ -235,6 +256,7 @@ overlayCanvas.addEventListener('pointerdown', (e) => {
     pendingTextCoords = { x, y };
     textInputBox.style.left = `${x * editor.zoom}px`;
     textInputBox.style.top = `${y * editor.zoom}px`;
+    syncTextPreviewStyle();
     textInputBox.classList.remove('hidden');
     canvasTextInput.value = '';
     canvasTextInput.focus();
@@ -246,7 +268,7 @@ overlayCanvas.addEventListener('pointerdown', (e) => {
   } else if (isCropOrLasso(editor.tool)) {
     cropper.startPointer(x, y);
   } else {
-    editor.startPointer(x, y);
+    editor.startPointer(x, y, e.button);
   }
 });
 
@@ -299,10 +321,58 @@ document.getElementById('btnCancelFloating').addEventListener('click', () => {
   floatingToolbar.classList.add('hidden');
 });
 
-// Texto en lienzo
+// Texto transparente y arrastrable en lienzo
+const textFontSelect = document.getElementById('textFontSelect');
+const textSizeInput = document.getElementById('textSizeInput');
+const textDragBar = document.getElementById('textDragBar');
+
+function syncTextPreviewStyle() {
+  const fontSizePx = Math.max(10, Math.min(140, Number(textSizeInput.value) || 28));
+  canvasTextInput.style.fontFamily = textFontSelect.value;
+  canvasTextInput.style.fontSize = `${Math.max(12, Math.round(fontSizePx * editor.zoom))}px`;
+  canvasTextInput.style.color = editor.color;
+}
+
+textFontSelect.addEventListener('change', syncTextPreviewStyle);
+textSizeInput.addEventListener('input', syncTextPreviewStyle);
+
+let draggingText = false;
+let textDragOffset = { x: 0, y: 0 };
+
+textDragBar.addEventListener('pointerdown', (e) => {
+  if (['SELECT', 'INPUT'].includes(e.target.tagName)) return;
+  draggingText = true;
+  textDragBar.setPointerCapture(e.pointerId);
+  textDragOffset = {
+    x: e.clientX - textInputBox.offsetLeft,
+    y: e.clientY - textInputBox.offsetTop
+  };
+});
+
+textDragBar.addEventListener('pointermove', (e) => {
+  if (!draggingText) return;
+  const newLeft = Math.max(0, e.clientX - textDragOffset.x);
+  const newTop = Math.max(0, e.clientY - textDragOffset.y);
+  textInputBox.style.left = `${newLeft}px`;
+  textInputBox.style.top = `${newTop}px`;
+  pendingTextCoords = {
+    x: Math.round(newLeft / editor.zoom),
+    y: Math.round((newTop + textDragBar.offsetHeight + 6) / editor.zoom)
+  };
+});
+
+textDragBar.addEventListener('pointerup', () => {
+  draggingText = false;
+});
+
 document.getElementById('btnConfirmText').addEventListener('click', () => {
   if (pendingTextCoords) {
-    editor.drawText(canvasTextInput.value, pendingTextCoords.x, pendingTextCoords.y);
+    const x = Math.round(textInputBox.offsetLeft / editor.zoom);
+    const y = Math.round((textInputBox.offsetTop + textDragBar.offsetHeight + 6) / editor.zoom);
+    editor.drawText(canvasTextInput.value, x, y, {
+      fontFamily: textFontSelect.value,
+      fontSize: Math.max(10, Math.min(140, Number(textSizeInput.value) || 28))
+    });
   }
   textInputBox.classList.add('hidden');
   pendingTextCoords = null;
@@ -492,18 +562,25 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
   });
 });
 
-// IA Local: OCR
+// IA Local: OCR (con selector de zona igual al recorte)
 const btnOcr = document.getElementById('btnOcr');
+const ocrScopeSelect = document.getElementById('ocrScope');
 const ocrResultBox = document.getElementById('ocrResultBox');
 const ocrTextOutput = document.getElementById('ocrTextOutput');
 
+document.getElementById('btnOcrSelectZone').addEventListener('click', () => {
+  ocrScopeSelect.value = 'crop';
+  selectTool('crop');
+  showToast('Ajusta el recuadro sobre el texto y luego pulsa "🔍 Extraer texto (OCR)".');
+});
+
 btnOcr.addEventListener('click', async () => {
-  const scope = document.getElementById('ocrScope').value;
+  const scope = ocrScopeSelect.value;
   let region = null;
   if (scope === 'crop') {
     region = cropper.getCropRegion();
     if (!region) {
-      showToast('Activa la herramienta Recortar para delimitar el área primero.', 'error');
+      showToast('Primero pulsa "✂️ Seleccionar zona de texto" para marcar el área.', 'error');
       return;
     }
   }
@@ -746,6 +823,41 @@ const btnDownloadGif = document.getElementById('btnDownloadGif');
 
 let capturedGifFrames = [];
 let currentGifUrl = null;
+let gifZoneRect = null;
+const gifZoneBadge = document.getElementById('gifZoneBadge');
+
+function extractGifSourceCanvas() {
+  const region = cropper.active ? cropper.getCropRegion() : gifZoneRect;
+  if (!region) return mainCanvas;
+  const sw = Math.max(8, Math.round(region.w));
+  const sh = Math.max(8, Math.round(region.h));
+  const temp = document.createElement('canvas');
+  temp.width = sw;
+  temp.height = sh;
+  temp.getContext('2d').drawImage(mainCanvas, Math.round(region.x), Math.round(region.y), sw, sh, 0, 0, sw, sh);
+  return temp;
+}
+
+document.getElementById('gifSingleUpload').addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    const img = await blobToImage(file);
+    editor.loadImage(img, 'replace');
+    gifZoneRect = null;
+    gifZoneBadge.classList.add('hidden');
+    showToast('Imagen cargada. Ahora describe cómo quieres el GIF y pulsa "🎬 Crear GIF ahora".', 'success');
+  } catch (err) {
+    showToast(err.message, 'error');
+  } finally {
+    e.target.value = '';
+  }
+});
+
+document.getElementById('btnGifSelectZone').addEventListener('click', () => {
+  selectTool('crop');
+  showToast('Marca la parte de la imagen para el GIF y pulsa "🎬 Crear GIF ahora" (sin recortar el lienzo).');
+});
 
 function getTargetGifSize() {
   if (capturedGifFrames.length > 0) {
@@ -851,10 +963,11 @@ btnCreateGif.addEventListener('click', async () => {
   btnCreateGif.disabled = true;
   btnCreateGif.textContent = '⏳ Creando GIF...';
   try {
+    const sourceForGif = extractGifSourceCanvas();
     const result =
       gifMode.value === 'frames'
         ? await createGifFromCapturedFrames(capturedGifFrames, gifSpeed.value)
-        : await createAnimatedGifFromCanvas(mainCanvas, gifPrompt.value, gifSpeed.value);
+        : await createAnimatedGifFromCanvas(sourceForGif, gifPrompt.value, gifSpeed.value);
 
     if (currentGifUrl) URL.revokeObjectURL(currentGifUrl);
     currentGifUrl = URL.createObjectURL(result.blob);

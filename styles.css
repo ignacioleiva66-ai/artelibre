@@ -288,16 +288,31 @@ body {
   background: rgba(139, 92, 246, 0.22);
 }
 
-.color-picker-row {
+.color-dual-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   margin-bottom: 8px;
 }
 
-#colorPicker {
-  width: 38px;
-  height: 30px;
+.color-slot {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+}
+
+.color-slot span {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+#colorPicker,
+#secondaryColorPicker {
+  width: 30px;
+  height: 26px;
   border: 1px solid var(--border-color);
   border-radius: 6px;
   background: transparent;
@@ -448,25 +463,67 @@ input[type="range"] {
 .text-input-box {
   position: absolute;
   z-index: 15;
-  background: var(--bg-panel);
-  border: 1px solid var(--accent);
+  background: rgba(15, 23, 42, 0.28);
+  backdrop-filter: blur(4px);
+  border: 1.5px dashed var(--accent);
   border-radius: 8px;
-  padding: 6px;
-  box-shadow: var(--shadow);
+  padding: 5px;
   display: flex;
   flex-direction: column;
+  gap: 5px;
+  min-width: 220px;
+}
+
+.text-drag-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 6px;
-  min-width: 180px;
+  background: rgba(15, 23, 42, 0.78);
+  color: #f1f5f9;
+  padding: 4px 6px;
+  border-radius: 5px;
+  font-size: 0.72rem;
+  cursor: move;
+}
+
+.text-controls-mini {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.text-controls-mini select {
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  font-size: 0.72rem;
+  padding: 2px 4px;
+}
+
+.text-controls-mini input[type="number"] {
+  width: 48px !important;
+  padding: 2px 4px !important;
+  font-size: 0.72rem !important;
 }
 
 .text-input-box textarea {
-  background: var(--bg-app);
-  color: var(--text-primary);
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  padding: 6px;
-  font-size: 0.9rem;
+  background: transparent;
+  color: #3b82f6;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 4px;
+  padding: 4px 6px;
+  font-size: 28px;
+  font-weight: 600;
   resize: both;
+  outline: none;
+}
+
+.gif-source-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
 }
 
 .text-input-actions {
