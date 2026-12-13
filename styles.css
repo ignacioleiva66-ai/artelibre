@@ -155,6 +155,11 @@ body {
   color: #ffffff;
 }
 
+.btn-danger {
+  background: var(--danger);
+  color: #ffffff;
+}
+
 .btn-sm {
   padding: 4px 8px;
   font-size: 0.78rem;
@@ -374,6 +379,83 @@ input[type="range"] {
   justify-content: space-between;
   gap: 4px;
   margin-bottom: 6px;
+}
+
+/* Barra de Hojas (estilo pestañas web) */
+.doc-tabs-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--bg-app);
+  border-bottom: 1px solid var(--border-color);
+  padding: 4px 8px 0;
+  overflow-x: auto;
+  min-height: 36px;
+}
+
+.doc-tabs-list {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.doc-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  background: var(--bg-panel);
+  color: var(--text-muted);
+  border: 1px solid var(--border-color);
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.doc-tab.active {
+  background: var(--bg-canvas-area);
+  color: var(--text-primary);
+  border-color: var(--accent);
+}
+
+.doc-tab-close {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.doc-tab-close:hover {
+  background: rgba(239, 68, 68, 0.2);
+  color: var(--danger);
+}
+
+.doc-tab-add {
+  border: 1px solid var(--border-color);
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.doc-tab-add:hover {
+  background: var(--bg-elevated);
 }
 
 /* Lienzo Central */

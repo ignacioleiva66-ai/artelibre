@@ -287,9 +287,9 @@ export class CropController {
     ctx.restore();
   }
 
-  apply() {
+  extractCroppedCanvas() {
     if (this.mode === 'lasso') {
-      if (this.lassoPoints.length < 3) return false;
+      if (this.lassoPoints.length < 3) return null;
 
       let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
       for (const p of this.lassoPoints) {
@@ -316,25 +316,29 @@ export class CropController {
       tctx.closePath();
       tctx.clip();
       tctx.drawImage(this.editor.mainCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
-
-      this.editor.initCanvas(sw, sh, 'transparent', false);
-      this.editor.ctx.drawImage(temp, 0, 0);
-      this.editor.pushHistory();
-      this.exit();
-      return true;
+      return temp;
     }
 
     const { x, y, w, h } = this.rect;
-    if (w < 4 || h < 4) return false;
+    if (w < 4 || h < 4) return null;
 
     const sx = Math.round(x);
     const sy = Math.round(y);
     const sw = Math.round(w);
     const sh = Math.round(h);
 
-    const cropped = this.editor.ctx.getImageData(sx, sy, sw, sh);
-    this.editor.initCanvas(sw, sh, 'transparent', false);
-    this.editor.ctx.putImageData(cropped, 0, 0);
+    const temp = document.createElement('canvas');
+    temp.width = sw;
+    temp.height = sh;
+    temp.getContext('2d').drawImage(this.editor.mainCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+    return temp;
+  }
+
+  apply() {
+    const cropped = this.extractCroppedCanvas();
+    if (!cropped) return false;
+    this.editor.initCanvas(cropped.width, cropped.height, 'transparent', false);
+    this.editor.ctx.drawImage(cropped, 0, 0);
     this.editor.pushHistory();
     this.exit();
     return true;

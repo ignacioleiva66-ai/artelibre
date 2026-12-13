@@ -1,5 +1,5 @@
 import { CanvasEditor } from './canvas.js';
-import { CropController } from './crop.js';
+import { CropController } from './crop.js?v=12';
 import { FloatingImageController } from './floating-image.js';
 import { runLocalOCR, runLocalBackgroundRemoval } from './ai-local.js';
 import {
@@ -399,11 +399,186 @@ document.querySelectorAll('.crop-ratios button').forEach((btn) => {
   });
 });
 
-document.getElementById('btnApplyCrop').addEventListener('click', () => {
-  if (cropper.apply()) {
+const docTabsList = document.getElementById('docTabsList');
+const modalCloseTab = document.getElementById('modalCloseTab');
+const modalCloseTabText = document.getElementById('modalCloseTabText');
+
+let docTabs = [];
+let activeTabId = null;
+let tabUid = 0;
+let cropCounter = 0;
+let pendingCloseTabId = null;
+
+function saveCurrentTabState() {
+  const tab = docTabs.find((t) => t.id === activeTabId);
+  if (!tab) return;
+  tab.width = mainCanvas.width;
+  tab.height = mainCanvas.height;
+  tab.imageData = editor.ctx.getImageData(0, 0, mainCanvas.width, mainCanvas.height);
+  tab.history = [...editor.history];
+  tab.historyIndex = editor.historyIndex;
+  tab.zoom = editor.zoom;
+}
+
+function renderDocTabs() {
+  docTabsList.innerHTML = '';
+  for (const tab of docTabs) {
+    const el = document.createElement('div');
+    el.className = `doc-tab${tab.id === activeTabId ? ' active' : ''}`;
+    el.setAttribute('role', 'tab');
+    el.setAttribute('aria-selected', String(tab.id === activeTabId));
+
+    const label = document.createElement('span');
+    label.textContent = tab.title;
+    el.addEventListener('click', () => {
+      if (tab.id !== activeTabId) switchToTab(tab.id);
+    });
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'doc-tab-close';
+    closeBtn.textContent = '×';
+    closeBtn.title = `Cerrar ${tab.title}`;
+    closeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      pendingCloseTabId = tab.id;
+      modalCloseTabText.textContent =
+        docTabs.length === 1
+          ? `¿Deseas limpiar y reiniciar "${tab.title}"?`
+          : `¿Deseas eliminar la hoja "${tab.title}"?`;
+      modalCloseTab.classList.remove('hidden');
+    });
+
+    el.append(label, closeBtn);
+    docTabsList.appendChild(el);
+  }
+}
+
+function switchToTab(tabId) {
+  if (floatingImage.active) {
+    floatingImage.commit();
+    floatingToolbar.classList.add('hidden');
+  }
+  if (isCropOrLasso(editor.tool)) {
+    cropper.exit();
     cropToolbar.classList.add('hidden');
     selectTool('brush');
-    showToast('Imagen recortada correctamente.', 'success');
+  }
+
+  saveCurrentTabState();
+  const target = docTabs.find((t) => t.id === tabId);
+  if (!target) return;
+
+  activeTabId = target.id;
+  editor.initCanvas(target.width, target.height, 'transparent', false);
+  editor.ctx.putImageData(target.imageData, 0, 0);
+  editor.history = [...target.history];
+  editor.historyIndex = target.historyIndex;
+  editor.notifyHistory();
+  editor.setZoom(target.zoom || 1);
+  renderDocTabs();
+}
+
+function openCroppedTab(croppedCanvas) {
+  saveCurrentTabState();
+  cropCounter++;
+  const newTab = {
+    id: `tab-${++tabUid}`,
+    title: `Recorte ${cropCounter}`,
+    width: croppedCanvas.width,
+    height: croppedCanvas.height,
+    imageData: null,
+    history: [],
+    historyIndex: -1,
+    zoom: 1
+  };
+  const currentIdx = docTabs.findIndex((t) => t.id === activeTabId);
+  docTabs.splice(currentIdx + 1, 0, newTab);
+  activeTabId = newTab.id;
+
+  editor.initCanvas(croppedCanvas.width, croppedCanvas.height, 'transparent', false);
+  editor.ctx.drawImage(croppedCanvas, 0, 0);
+  editor.pushHistory();
+  editor.fitToViewport();
+  saveCurrentTabState();
+  renderDocTabs();
+}
+
+document.getElementById('btnAddBlankTab').addEventListener('click', () => {
+  saveCurrentTabState();
+  const newTab = {
+    id: `tab-${++tabUid}`,
+    title: `Hoja ${docTabs.length + 1}`,
+    width: 960,
+    height: 600,
+    imageData: null,
+    history: [],
+    historyIndex: -1,
+    zoom: 1
+  };
+  docTabs.push(newTab);
+  activeTabId = newTab.id;
+  editor.initCanvas(960, 600, '#ffffff', true);
+  editor.fitToViewport();
+  saveCurrentTabState();
+  renderDocTabs();
+});
+
+document.getElementById('btnCancelCloseTab').addEventListener('click', () => {
+  pendingCloseTabId = null;
+  modalCloseTab.classList.add('hidden');
+});
+
+document.getElementById('btnConfirmCloseTab').addEventListener('click', () => {
+  if (!pendingCloseTabId) return;
+  const idx = docTabs.findIndex((t) => t.id === pendingCloseTabId);
+  pendingCloseTabId = null;
+  modalCloseTab.classList.add('hidden');
+  if (idx === -1) return;
+
+  if (docTabs.length === 1) {
+    docTabs[0].title = 'Hoja 1';
+    editor.initCanvas(960, 600, '#ffffff', true);
+    editor.fitToViewport();
+    saveCurrentTabState();
+    renderDocTabs();
+    return;
+  }
+
+  const wasActive = docTabs[idx].id === activeTabId;
+  docTabs.splice(idx, 1);
+  if (wasActive) {
+    const nextTab = docTabs[Math.min(idx, docTabs.length - 1)];
+    activeTabId = null;
+    switchToTab(nextTab.id);
+  } else {
+    renderDocTabs();
+  }
+});
+
+// Inicializar la primera hoja
+docTabs.push({
+  id: `tab-${++tabUid}`,
+  title: 'Hoja 1',
+  width: mainCanvas.width,
+  height: mainCanvas.height,
+  imageData: null,
+  history: [],
+  historyIndex: -1,
+  zoom: editor.zoom
+});
+activeTabId = docTabs[0].id;
+saveCurrentTabState();
+renderDocTabs();
+
+document.getElementById('btnApplyCrop').addEventListener('click', () => {
+  const croppedCanvas = cropper.extractCroppedCanvas();
+  if (croppedCanvas) {
+    cropper.exit();
+    cropToolbar.classList.add('hidden');
+    selectTool('brush');
+    openCroppedTab(croppedCanvas);
+    showToast('Recorte abierto en una nueva hoja.', 'success');
   }
 });
 

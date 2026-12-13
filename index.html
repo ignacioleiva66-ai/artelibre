@@ -9,7 +9,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-  <link rel="stylesheet" href="./styles.css?v=11" />
+  <link rel="stylesheet" href="./styles.css?v=12" />
 </head>
 <body>
   <div class="app-shell">
@@ -154,6 +154,12 @@
 
       <!-- Lienzo Central -->
       <main class="canvas-viewport" id="canvasViewport">
+        <!-- Barra de Hojas (estilo pestañas web) -->
+        <div class="doc-tabs-bar" id="docTabsBar" role="tablist" aria-label="Hojas abiertas">
+          <div class="doc-tabs-list" id="docTabsList"></div>
+          <button id="btnAddBlankTab" class="doc-tab-add" title="Nueva hoja en blanco">+</button>
+        </div>
+
         <!-- Barra Contextual de Imagen Flotante -->
         <div id="floatingToolbar" class="crop-toolbar hidden">
           <span class="crop-title">🖼️ Arrastra o estira desde las esquinas</span>
@@ -467,6 +473,18 @@
     </div>
   </div>
 
+  <!-- Modal: Confirmar eliminar hoja -->
+  <div id="modalCloseTab" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalCloseTabTitle">
+    <div class="modal-card">
+      <h3 id="modalCloseTabTitle">🗑️ Eliminar hoja</h3>
+      <p id="modalCloseTabText" class="hint-text">¿Deseas eliminar esta hoja? Los cambios no guardados se perderán.</p>
+      <div class="modal-actions">
+        <button id="btnCancelCloseTab" class="btn btn-ghost">Cancelar</button>
+        <button id="btnConfirmCloseTab" class="btn btn-danger">Sí, eliminar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal: Ajustes -->
   <div id="modalSettings" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalSettingsTitle">
     <div class="modal-card">
@@ -496,6 +514,6 @@
   <!-- Notificaciones Toast -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=11"></script>
+  <script type="module" src="./js/app.js?v=12"></script>
 </body>
 </html>
