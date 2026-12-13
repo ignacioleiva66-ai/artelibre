@@ -25,6 +25,10 @@
           <span class="icon">📄</span><span class="btn-label">Nuevo</span>
         </button>
 
+        <button id="btnResizeCanvas" class="btn btn-ghost" data-help="Tamaño del lienzo: Cambia el ancho y alto del área de trabajo en píxeles sin perder tu dibujo." title="Cambiar tamaño del lienzo">
+          <span class="icon">📐</span><span class="btn-label">Tamaño</span>
+        </button>
+
         <label for="fileInput" class="btn btn-ghost" data-help="Subir imagen: Abre una foto o dibujo desde tu computadora o celular para editarlo o hacer un GIF." title="Subir imagen desde el dispositivo">
           <span class="icon">📁</span><span class="btn-label">Subir</span>
         </label>
@@ -117,12 +121,12 @@
           <div class="swatches" id="colorSwatches"></div>
         </div>
 
-        <div class="tool-section" data-help="Grosor: Desliza para agrandar o achicar el pincel, borrador o formas. Mientras lo mueves verás un círculo transparente en el centro del lienzo mostrando el tamaño real.">
+        <div class="tool-section" data-help="Grosor del trazo: Desliza o escribe el número exacto de píxeles (1 a 200 px). Verás un círculo transparente en el lienzo mostrando el tamaño real.">
           <div class="range-header">
-            <span class="section-label">Grosor</span>
-            <span id="brushSizeValue" class="mono-tag">8 px</span>
+            <span class="section-label">Trazo (px)</span>
+            <input type="number" id="brushSizeInput" class="size-num-input" min="1" max="200" value="8" title="Tamaño exacto del trazo en px" />
           </div>
-          <input type="range" id="brushSize" min="1" max="80" value="8" />
+          <input type="range" id="brushSize" min="1" max="120" value="8" />
           <label class="checkbox-row">
             <input type="checkbox" id="fillShapes" />
             <span>Rellenar formas</span>
@@ -142,6 +146,16 @@
 
       <!-- Lienzo Central -->
       <main class="canvas-viewport" id="canvasViewport">
+        <!-- Barra Contextual de Imagen Flotante -->
+        <div id="floatingToolbar" class="crop-toolbar hidden">
+          <span class="crop-title">🖼️ Arrastra o estira desde las esquinas</span>
+          <div class="crop-actions">
+            <button id="btnFitCanvasToImg" class="btn btn-sm btn-secondary" data-help="Ajustar lienzo: Cambia el tamaño del lienzo para que coincida exactamente con la imagen.">📐 Ajustar lienzo</button>
+            <button id="btnCommitFloating" class="btn btn-sm btn-primary" data-help="Fijar imagen: Pega definitivamente la imagen en la posición y tamaño elegidos.">✓ Fijar</button>
+            <button id="btnCancelFloating" class="btn btn-sm btn-ghost" data-help="Cancelar: Descarta la imagen flotante sin pegarla.">✕ Cancelar</button>
+          </div>
+        </div>
+
         <!-- Barra Contextual de Recorte y Selección Libre -->
         <div id="cropToolbar" class="crop-toolbar hidden">
           <span class="crop-title">✂️ Recorte:</span>
@@ -381,6 +395,31 @@
       <div class="modal-actions">
         <button id="btnCancelNew" class="btn btn-ghost">Cancelar</button>
         <button id="btnConfirmNew" class="btn btn-primary">Crear lienzo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Redimensionar Lienzo -->
+  <div id="modalResizeCanvas" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalResizeTitle">
+    <div class="modal-card">
+      <h3 id="modalResizeTitle">📐 Tamaño del lienzo (Trabajo)</h3>
+      <div class="form-grid">
+        <label>
+          <span>Ancho (px)</span>
+          <input type="number" id="resizeWidth" value="960" min="64" max="4096" />
+        </label>
+        <label>
+          <span>Alto (px)</span>
+          <input type="number" id="resizeHeight" value="600" min="64" max="4096" />
+        </label>
+        <label class="full-col checkbox-row">
+          <input type="checkbox" id="resizeScaleContent" />
+          <span>Escalar el dibujo actual al nuevo tamaño</span>
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button id="btnCancelResize" class="btn btn-ghost">Cancelar</button>
+        <button id="btnConfirmResize" class="btn btn-primary">Aplicar tamaño</button>
       </div>
     </div>
   </div>

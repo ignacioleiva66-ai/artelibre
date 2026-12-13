@@ -325,6 +325,14 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 6px;
+}
+
+.size-num-input {
+  width: 62px !important;
+  padding: 3px 6px !important;
+  font-size: 0.76rem !important;
+  text-align: right;
 }
 
 input[type="range"] {

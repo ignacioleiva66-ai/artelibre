@@ -1,5 +1,6 @@
 import { CanvasEditor } from './canvas.js';
 import { CropController } from './crop.js';
+import { FloatingImageController } from './floating-image.js';
 import { runLocalOCR, runLocalBackgroundRemoval } from './ai-local.js';
 import {
   getHfSettings,
@@ -47,7 +48,7 @@ const btnRedo = document.getElementById('btnRedo');
 const colorPicker = document.getElementById('colorPicker');
 const colorHex = document.getElementById('colorHex');
 const brushSize = document.getElementById('brushSize');
-const brushSizeValue = document.getElementById('brushSizeValue');
+const brushSizeInput = document.getElementById('brushSizeInput');
 const fillShapes = document.getElementById('fillShapes');
 const zoomLabel = document.getElementById('zoomLabel');
 
@@ -127,6 +128,8 @@ const editor = new CanvasEditor({
 });
 
 const cropper = new CropController(editor);
+const floatingImage = new FloatingImageController(editor);
+const floatingToolbar = document.getElementById('floatingToolbar');
 const cropRatiosGroup = document.getElementById('cropRatiosGroup');
 const lassoHint = document.getElementById('lassoHint');
 
@@ -143,7 +146,21 @@ function isCropOrLasso(toolName) {
   return toolName === 'crop' || toolName === 'lasso';
 }
 
+function openFloatingImage(img) {
+  if (isCropOrLasso(editor.tool)) {
+    cropper.exit();
+    cropToolbar.classList.add('hidden');
+  }
+  floatingToolbar.classList.remove('hidden');
+  floatingImage.enter(img);
+  showToast('Mueve o redimensiona la imagen y pulsa "✓ Fijar" cuando esté lista.');
+}
+
 function selectTool(toolName) {
+  if (floatingImage.active) {
+    floatingImage.commit();
+    floatingToolbar.classList.add('hidden');
+  }
   if (isCropOrLasso(editor.tool) && !isCropOrLasso(toolName)) {
     cropper.exit();
     cropToolbar.classList.add('hidden');
@@ -188,11 +205,16 @@ colorPicker.addEventListener('input', (e) => {
   colorHex.textContent = e.target.value.toUpperCase();
 });
 
-brushSize.addEventListener('input', (e) => {
-  editor.brushSize = Number(e.target.value);
-  brushSizeValue.textContent = `${editor.brushSize} px`;
+function updateBrushSize(val) {
+  const clamped = Math.max(1, Math.min(200, Number(val) || 1));
+  editor.brushSize = clamped;
+  brushSize.value = String(Math.min(120, clamped));
+  brushSizeInput.value = String(clamped);
   editor.showSizePreview();
-});
+}
+
+brushSize.addEventListener('input', (e) => updateBrushSize(e.target.value));
+brushSizeInput.addEventListener('input', (e) => updateBrushSize(e.target.value));
 
 fillShapes.addEventListener('change', (e) => {
   editor.fillShapes = e.target.checked;
@@ -219,7 +241,9 @@ overlayCanvas.addEventListener('pointerdown', (e) => {
     return;
   }
 
-  if (isCropOrLasso(editor.tool)) {
+  if (floatingImage.active) {
+    floatingImage.startPointer(x, y);
+  } else if (isCropOrLasso(editor.tool)) {
     cropper.startPointer(x, y);
   } else {
     editor.startPointer(x, y);
@@ -229,7 +253,9 @@ overlayCanvas.addEventListener('pointerdown', (e) => {
 overlayCanvas.addEventListener('pointermove', (e) => {
   const { x, y } = editor.getCanvasCoords(e.clientX, e.clientY);
   statusCoords.textContent = `X: ${x}, Y: ${y}`;
-  if (isCropOrLasso(editor.tool)) {
+  if (floatingImage.active) {
+    floatingImage.movePointer(x, y);
+  } else if (isCropOrLasso(editor.tool)) {
     cropper.movePointer(x, y);
   } else {
     editor.movePointer(x, y);
@@ -238,7 +264,9 @@ overlayCanvas.addEventListener('pointermove', (e) => {
 
 overlayCanvas.addEventListener('pointerup', (e) => {
   const { x, y } = editor.getCanvasCoords(e.clientX, e.clientY);
-  if (isCropOrLasso(editor.tool)) {
+  if (floatingImage.active) {
+    floatingImage.endPointer();
+  } else if (isCropOrLasso(editor.tool)) {
     cropper.endPointer();
   } else {
     editor.endPointer(x, y);
@@ -246,9 +274,29 @@ overlayCanvas.addEventListener('pointerup', (e) => {
 });
 
 overlayCanvas.addEventListener('pointerleave', () => {
-  if (!editor.isDrawing && !isCropOrLasso(editor.tool)) {
+  if (!editor.isDrawing && !floatingImage.active && !isCropOrLasso(editor.tool)) {
     editor.clearOverlay();
   }
+});
+
+// Imagen flotante: ajustar lienzo, fijar o cancelar
+document.getElementById('btnFitCanvasToImg').addEventListener('click', () => {
+  if (floatingImage.fitCanvasAndCommit()) {
+    floatingToolbar.classList.add('hidden');
+    showToast('Lienzo ajustado al tamaño de la imagen.', 'success');
+  }
+});
+
+document.getElementById('btnCommitFloating').addEventListener('click', () => {
+  if (floatingImage.commit()) {
+    floatingToolbar.classList.add('hidden');
+    showToast('Imagen fijada en el lienzo.', 'success');
+  }
+});
+
+document.getElementById('btnCancelFloating').addEventListener('click', () => {
+  floatingImage.exit();
+  floatingToolbar.classList.add('hidden');
 });
 
 // Texto en lienzo
@@ -308,13 +356,28 @@ document.getElementById('btnConfirmNew').addEventListener('click', () => {
   modalNew.classList.add('hidden');
 });
 
+const modalResize = document.getElementById('modalResizeCanvas');
+document.getElementById('btnResizeCanvas').addEventListener('click', () => {
+  document.getElementById('resizeWidth').value = mainCanvas.width;
+  document.getElementById('resizeHeight').value = mainCanvas.height;
+  modalResize.classList.remove('hidden');
+});
+document.getElementById('btnCancelResize').addEventListener('click', () => modalResize.classList.add('hidden'));
+document.getElementById('btnConfirmResize').addEventListener('click', () => {
+  const w = Math.max(64, Math.min(4096, Number(document.getElementById('resizeWidth').value) || mainCanvas.width));
+  const h = Math.max(64, Math.min(4096, Number(document.getElementById('resizeHeight').value) || mainCanvas.height));
+  const scaleContent = document.getElementById('resizeScaleContent').checked;
+  editor.resizeCanvas(w, h, scaleContent);
+  modalResize.classList.add('hidden');
+  showToast(`Lienzo redimensionado a ${w} × ${h} px.`, 'success');
+});
+
 document.getElementById('fileInput').addEventListener('change', async (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
   try {
     const img = await blobToImage(file);
-    editor.loadImage(img, 'replace');
-    showToast('Imagen cargada en el lienzo.', 'success');
+    openFloatingImage(img);
   } catch (err) {
     showToast(err.message, 'error');
   } finally {
@@ -334,8 +397,7 @@ async function pasteFromClipboard() {
       if (imageType) {
         const blob = await item.getType(imageType);
         const img = await blobToImage(blob);
-        editor.loadImage(img, 'replace');
-        showToast('Imagen pegada desde el portapapeles.', 'success');
+        openFloatingImage(img);
         return;
       }
     }
@@ -355,8 +417,7 @@ window.addEventListener('paste', async (e) => {
       const blob = item.getAsFile();
       if (blob) {
         const img = await blobToImage(blob);
-        editor.loadImage(img, 'replace');
-        showToast('Imagen pegada con Ctrl+V.', 'success');
+        openFloatingImage(img);
       }
       break;
     }
@@ -485,8 +546,12 @@ btnGenerateImage.addEventListener('click', async () => {
   try {
     const blob = await generateWithPollinations(prompt, ratio);
     const img = await blobToImage(blob);
-    editor.loadImage(img, insertMode);
-    showToast('Imagen generada e insertada en el lienzo.', 'success');
+    if (insertMode === 'overlay') {
+      openFloatingImage(img);
+    } else {
+      editor.loadImage(img, insertMode);
+      showToast('Imagen generada e insertada en el lienzo.', 'success');
+    }
   } catch (err) {
     showToast(err.message, 'error');
   } finally {

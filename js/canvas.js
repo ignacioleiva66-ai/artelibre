@@ -62,6 +62,22 @@ export class CanvasEditor {
     }
   }
 
+  resizeCanvas(newWidth, newHeight, scaleContent = false) {
+    const temp = document.createElement('canvas');
+    temp.width = this.mainCanvas.width;
+    temp.height = this.mainCanvas.height;
+    temp.getContext('2d').drawImage(this.mainCanvas, 0, 0);
+
+    this.initCanvas(newWidth, newHeight, 'transparent', false);
+    if (scaleContent) {
+      this.ctx.drawImage(temp, 0, 0, newWidth, newHeight);
+    } else {
+      this.ctx.drawImage(temp, 0, 0);
+    }
+    this.pushHistory();
+    this.fitToViewport();
+  }
+
   updateContainerSize() {
     const w = Math.round(this.mainCanvas.width * this.zoom);
     const h = Math.round(this.mainCanvas.height * this.zoom);

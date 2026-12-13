@@ -1,4 +1,4 @@
-const CACHE_NAME = 'artelibre-pwa-v4';
+const CACHE_NAME = 'artelibre-pwa-v5';
 const APP_SHELL = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const APP_SHELL = [
   './js/app.js',
   './js/canvas.js',
   './js/crop.js',
+  './js/floating-image.js',
   './js/ai-local.js',
   './js/ai-generative.js',
   './js/gif-maker.js'
