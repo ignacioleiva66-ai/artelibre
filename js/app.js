@@ -13,7 +13,7 @@ import {
   captureCanvasFrame,
   imageToGifFrame,
   createGifFromCapturedFrames
-} from './gif-maker.js';
+} from './gif-maker.js?v=11';
 
 const SWATCH_COLORS = [
   '#000000', '#ffffff', '#64748b', '#ef4444', '#f97316', '#eab308',

@@ -8,10 +8,12 @@ let gifencPromise = null;
 
 async function loadGifenc() {
   if (!gifencPromise) {
-    gifencPromise = import('https://esm.sh/gifenc@1.0.3').catch((err) => {
-      gifencPromise = null;
-      throw new Error('No se pudo cargar el codificador de GIF.');
-    });
+    gifencPromise = import('https://cdn.jsdelivr.net/npm/gifenc@1.0.3/dist/gifenc.esm.js')
+      .catch(() => import('https://unpkg.com/gifenc@1.0.3/dist/gifenc.esm.js'))
+      .catch(() => {
+        gifencPromise = null;
+        throw new Error('No se pudo cargar el codificador de GIF.');
+      });
   }
   return gifencPromise;
 }
@@ -46,8 +48,17 @@ function getScaledSize(srcW, srcH, maxDim = 480) {
 }
 
 function encodeFramesToGif(gifenc, framesImageData, width, height, delay) {
-  const lib = typeof gifenc.GIFEncoder === 'function' ? gifenc : (gifenc.default || gifenc);
-  const { GIFEncoder, quantize, applyPalette } = lib;
+  const GIFEncoder =
+    typeof gifenc.GIFEncoder === 'function'
+      ? gifenc.GIFEncoder
+      : typeof gifenc.default === 'function'
+        ? gifenc.default
+        : gifenc.default?.GIFEncoder;
+  const quantize = gifenc.quantize || gifenc.default?.quantize;
+  const applyPalette = gifenc.applyPalette || gifenc.default?.applyPalette;
+  if (typeof GIFEncoder !== 'function' || typeof quantize !== 'function' || typeof applyPalette !== 'function') {
+    throw new Error('El módulo gifenc no expuso GIFEncoder/quantize/applyPalette.');
+  }
   const gif = GIFEncoder();
 
   for (const data of framesImageData) {
