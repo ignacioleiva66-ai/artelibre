@@ -470,6 +470,17 @@ document.getElementById('btnToggleRightPanel').addEventListener('click', () => {
   document.getElementById('sidebarRight').classList.toggle('open');
 });
 
+// Pestañas principales del panel derecho (GIF / IA Local / IA Estudio)
+document.querySelectorAll('.studio-tab-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.studio-tab-btn').forEach((b) => b.classList.remove('active'));
+    document.querySelectorAll('.studio-pane').forEach((p) => p.classList.remove('active'));
+    btn.classList.add('active');
+    const map = { gif: 'studioGif', local: 'studioLocal', gen: 'studioGen' };
+    document.getElementById(map[btn.dataset.studio]).classList.add('active');
+  });
+});
+
 // Pestañas IA Generativa
 document.querySelectorAll('.tab-btn').forEach((btn) => {
   btn.addEventListener('click', () => {

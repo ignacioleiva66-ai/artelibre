@@ -199,10 +199,17 @@
         </footer>
       </main>
 
-      <!-- Panel Derecho: GIF, IA Local y Estudio Generativo -->
+      <!-- Panel Derecho: Estudio organizado en 3 pestañas -->
       <aside class="sidebar-right" id="sidebarRight" aria-label="Creador de GIF y Herramientas de IA">
-        <!-- Creador de GIF Animado -->
-        <section class="panel-card" data-help="Creador de GIF: Convierte la imagen del lienzo en un GIF animado describiendo cómo quieres que se mueva o capturando varios fotogramas.">
+        <div class="studio-tabs" role="tablist">
+          <button class="studio-tab-btn active" data-studio="gif" role="tab">🎞️ GIF</button>
+          <button class="studio-tab-btn" data-studio="local" role="tab">🧠 IA Local</button>
+          <button class="studio-tab-btn" data-studio="gen" role="tab">✨ IA Estudio</button>
+        </div>
+
+        <!-- Pestaña 1: Creador de GIF Animado -->
+        <div class="studio-pane active" id="studioGif">
+        <section class="panel-card" data-help="Creador de GIF: Convierte la imagen del lienzo en un GIF animado describiendo cómo quieres que se mueva o cargando varias imágenes.">
           <div class="panel-header">
             <h2>🎞️ Creador de GIF</h2>
             <span class="badge badge-gif">Animación</span>
@@ -232,8 +239,8 @@
             <div>
               <label for="gifMode" class="small-label">Origen:</label>
               <select id="gifMode" class="select-sm" data-help="Origen del GIF: 'Animar imagen' aplica tu descripción sobre el lienzo; 'Archivos / Fotogramas' te deja subir varias imágenes o pegar fotos para armar el GIF.">
-                <option value="auto">Animar imagen</option>
-                <option value="frames">Archivos / Fotogramas (<span id="gifFrameCount">0</span>)</option>
+                <option value="auto">Animar lienzo</option>
+                <option value="frames">Archivos (<span id="gifFrameCount">0</span>)</option>
               </select>
             </div>
           </div>
@@ -259,8 +266,10 @@
             <button id="btnDownloadGif" class="btn btn-sm btn-accent btn-full" data-help="Descargar GIF: Guarda el archivo .gif animado en tu dispositivo.">💾 Descargar .GIF</button>
           </div>
         </section>
+        </div>
 
-        <!-- IA Local -->
+        <!-- Pestaña 2: IA Local -->
+        <div class="studio-pane" id="studioLocal">
         <section class="panel-card">
           <div class="panel-header">
             <h2>🧠 IA Local en Navegador</h2>
@@ -302,16 +311,18 @@
             </button>
           </div>
         </section>
+        </div>
 
-        <!-- Estudio de IA Generativa -->
+        <!-- Pestaña 3: Estudio de IA Generativa -->
+        <div class="studio-pane" id="studioGen">
         <section class="panel-card">
           <div class="panel-header">
             <h2>✨ Estudio de IA Generativa</h2>
           </div>
 
           <div class="tabs">
-            <button class="tab-btn active" data-tab="create" data-help="Crear imagen: Genera una imagen nueva desde cero escribiendo una descripción.">Crear imagen</button>
-            <button class="tab-btn" data-tab="edit" data-help="Editar zona (Máscara): Pinta sobre una parte de tu imagen y pídele a la IA que la cambie.">Editar zona (Máscara)</button>
+            <button class="tab-btn active" data-tab="create" data-help="Crear imagen: Genera una imagen nueva desde cero escribiendo una descripción.">Crear</button>
+            <button class="tab-btn" data-tab="edit" data-help="Editar zona (Máscara): Pinta sobre una parte de tu imagen y pídele a la IA que la cambie.">Editar (Máscara)</button>
           </div>
 
           <!-- Pestaña Crear Imagen -->
@@ -323,16 +334,16 @@
               <div>
                 <label for="genRatio" class="small-label">Tamaño:</label>
                 <select id="genRatio" class="select-sm">
-                  <option value="1:1">1:1 (1024×1024)</option>
-                  <option value="16:9">16:9 (1280×720)</option>
-                  <option value="9:16">9:16 (720×1280)</option>
+                  <option value="1:1">1:1 (Cuadrado)</option>
+                  <option value="16:9">16:9 (Panorámico)</option>
+                  <option value="9:16">9:16 (Vertical)</option>
                 </select>
               </div>
               <div>
                 <label for="genInsertMode" class="small-label">Al insertar:</label>
                 <select id="genInsertMode" class="select-sm">
-                  <option value="replace">Reemplazar lienzo</option>
-                  <option value="overlay">Superponer</option>
+                  <option value="replace">Reemplazar</option>
+                  <option value="overlay">Flotante</option>
                 </select>
               </div>
             </div>
@@ -366,6 +377,7 @@
             </button>
           </div>
         </section>
+        </div>
       </aside>
     </div>
   </div>
