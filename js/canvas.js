@@ -170,7 +170,7 @@ export class CanvasEditor {
   }
 
   drawToolPreviewAt(x, y, { showLabel = false } = {}) {
-    if (this.tool === 'crop') return;
+    if (this.tool === 'crop' || this.tool === 'lasso') return;
     const ctx = this.overlayCtx;
     ctx.clearRect(0, 0, this.overlayCanvas.width, this.overlayCanvas.height);
 
@@ -224,13 +224,13 @@ export class CanvasEditor {
   }
 
   showSizePreview() {
-    if (this.tool === 'crop') return;
+    if (this.tool === 'crop' || this.tool === 'lasso') return;
     const cx = Math.round(this.mainCanvas.width / 2);
     const cy = Math.round(this.mainCanvas.height / 2);
     this.drawToolPreviewAt(cx, cy, { showLabel: true });
     clearTimeout(this._sizePreviewTimer);
     this._sizePreviewTimer = setTimeout(() => {
-      if (!this.isDrawing && this.tool !== 'crop') {
+      if (!this.isDrawing && this.tool !== 'crop' && this.tool !== 'lasso') {
         this.clearOverlay();
       }
     }, 1100);

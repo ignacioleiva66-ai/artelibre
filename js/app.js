@@ -10,6 +10,7 @@ import {
 import {
   createAnimatedGifFromCanvas,
   captureCanvasFrame,
+  imageToGifFrame,
   createGifFromCapturedFrames
 } from './gif-maker.js';
 
@@ -30,6 +31,7 @@ const TOOL_LABELS = {
   text: 'Texto',
   eyedropper: 'Cuentagotas',
   crop: 'Recortar',
+  lasso: 'Lazo libre / Contorno',
   mask: 'Pincel de Máscara IA'
 };
 
@@ -125,9 +127,24 @@ const editor = new CanvasEditor({
 });
 
 const cropper = new CropController(editor);
+const cropRatiosGroup = document.getElementById('cropRatiosGroup');
+const lassoHint = document.getElementById('lassoHint');
+
+function setCropModeUI(mode) {
+  document.querySelectorAll('.crop-modes button').forEach((b) => {
+    b.classList.toggle('active', b.dataset.cropMode === mode);
+  });
+  cropRatiosGroup.classList.toggle('hidden', mode === 'lasso');
+  lassoHint.classList.toggle('hidden', mode !== 'lasso');
+  cropper.setMode(mode);
+}
+
+function isCropOrLasso(toolName) {
+  return toolName === 'crop' || toolName === 'lasso';
+}
 
 function selectTool(toolName) {
-  if (editor.tool === 'crop' && toolName !== 'crop') {
+  if (isCropOrLasso(editor.tool) && !isCropOrLasso(toolName)) {
     cropper.exit();
     cropToolbar.classList.add('hidden');
   }
@@ -137,9 +154,11 @@ function selectTool(toolName) {
   });
   statusTool.textContent = `Herramienta: ${TOOL_LABELS[toolName] || toolName}`;
 
-  if (toolName === 'crop') {
+  if (isCropOrLasso(toolName)) {
+    const mode = toolName === 'lasso' ? 'lasso' : 'rect';
     cropToolbar.classList.remove('hidden');
-    cropper.enter();
+    cropper.enter(mode);
+    setCropModeUI(mode);
   }
 }
 
@@ -200,7 +219,7 @@ overlayCanvas.addEventListener('pointerdown', (e) => {
     return;
   }
 
-  if (editor.tool === 'crop') {
+  if (isCropOrLasso(editor.tool)) {
     cropper.startPointer(x, y);
   } else {
     editor.startPointer(x, y);
@@ -210,7 +229,7 @@ overlayCanvas.addEventListener('pointerdown', (e) => {
 overlayCanvas.addEventListener('pointermove', (e) => {
   const { x, y } = editor.getCanvasCoords(e.clientX, e.clientY);
   statusCoords.textContent = `X: ${x}, Y: ${y}`;
-  if (editor.tool === 'crop') {
+  if (isCropOrLasso(editor.tool)) {
     cropper.movePointer(x, y);
   } else {
     editor.movePointer(x, y);
@@ -219,7 +238,7 @@ overlayCanvas.addEventListener('pointermove', (e) => {
 
 overlayCanvas.addEventListener('pointerup', (e) => {
   const { x, y } = editor.getCanvasCoords(e.clientX, e.clientY);
-  if (editor.tool === 'crop') {
+  if (isCropOrLasso(editor.tool)) {
     cropper.endPointer();
   } else {
     editor.endPointer(x, y);
@@ -227,7 +246,7 @@ overlayCanvas.addEventListener('pointerup', (e) => {
 });
 
 overlayCanvas.addEventListener('pointerleave', () => {
-  if (!editor.isDrawing && editor.tool !== 'crop') {
+  if (!editor.isDrawing && !isCropOrLasso(editor.tool)) {
     editor.clearOverlay();
   }
 });
@@ -246,7 +265,14 @@ document.getElementById('btnCancelText').addEventListener('click', () => {
   pendingTextCoords = null;
 });
 
-// Recorte: proporciones, aplicar y cancelar
+// Recorte: modo (cuadro / lazo), proporciones, aplicar y cancelar
+document.querySelectorAll('.crop-modes button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const mode = btn.dataset.cropMode;
+    selectTool(mode === 'lasso' ? 'lasso' : 'crop');
+  });
+});
+
 document.querySelectorAll('.crop-ratios button').forEach((btn) => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.crop-ratios button').forEach((b) => b.classList.remove('active'));
@@ -634,7 +660,8 @@ const gifSpeed = document.getElementById('gifSpeed');
 const gifMode = document.getElementById('gifMode');
 const manualFramesBar = document.getElementById('manualFramesBar');
 const gifFrameCount = document.getElementById('gifFrameCount');
-const gifFrameCountBtn = document.getElementById('gifFrameCountBtn');
+const gifThumbs = document.getElementById('gifThumbs');
+const gifFilesInput = document.getElementById('gifFilesInput');
 const btnCreateGif = document.getElementById('btnCreateGif');
 const gifPreviewBox = document.getElementById('gifPreviewBox');
 const gifPreviewImg = document.getElementById('gifPreviewImg');
@@ -644,9 +671,34 @@ const btnDownloadGif = document.getElementById('btnDownloadGif');
 let capturedGifFrames = [];
 let currentGifUrl = null;
 
-function updateFrameCounts() {
+function getTargetGifSize() {
+  if (capturedGifFrames.length > 0) {
+    return { width: capturedGifFrames[0].width, height: capturedGifFrames[0].height };
+  }
+  return null;
+}
+
+function renderGifThumbs() {
   gifFrameCount.textContent = String(capturedGifFrames.length);
-  gifFrameCountBtn.textContent = String(capturedGifFrames.length);
+  gifThumbs.innerHTML = '';
+  capturedGifFrames.forEach((frame, idx) => {
+    const item = document.createElement('div');
+    item.className = 'gif-thumb-item';
+    const img = document.createElement('img');
+    img.src = frame.previewUrl;
+    img.alt = `Cuadro ${idx + 1}`;
+    const rm = document.createElement('button');
+    rm.className = 'gif-thumb-remove';
+    rm.type = 'button';
+    rm.textContent = '×';
+    rm.title = 'Quitar fotograma';
+    rm.addEventListener('click', () => {
+      capturedGifFrames.splice(idx, 1);
+      renderGifThumbs();
+    });
+    item.append(img, rm);
+    gifThumbs.appendChild(item);
+  });
 }
 
 document.getElementById('gifPresets').addEventListener('click', (e) => {
@@ -661,15 +713,61 @@ gifMode.addEventListener('change', () => {
   manualFramesBar.classList.toggle('hidden', gifMode.value !== 'frames');
 });
 
+gifFilesInput.addEventListener('change', async (e) => {
+  const files = Array.from(e.target.files || []);
+  if (!files.length) return;
+  let added = 0;
+  for (const file of files) {
+    try {
+      const img = await blobToImage(file);
+      capturedGifFrames.push(imageToGifFrame(img, getTargetGifSize()));
+      added++;
+    } catch {
+      // Ignorar archivos inválidos
+    }
+  }
+  gifFilesInput.value = '';
+  renderGifThumbs();
+  if (added > 0) {
+    gifMode.value = 'frames';
+    manualFramesBar.classList.remove('hidden');
+    showToast(`${added} imagen(es) agregada(s) al GIF.`, 'success');
+  }
+});
+
+document.getElementById('btnPasteGifFrame').addEventListener('click', async () => {
+  if (!navigator.clipboard?.read) {
+    showToast('Tu navegador no permite leer el portapapeles desde este botón.', 'info');
+    return;
+  }
+  try {
+    const items = await navigator.clipboard.read();
+    for (const item of items) {
+      const imageType = item.types.find((t) => t.startsWith('image/'));
+      if (imageType) {
+        const blob = await item.getType(imageType);
+        const img = await blobToImage(blob);
+        capturedGifFrames.push(imageToGifFrame(img, getTargetGifSize()));
+        renderGifThumbs();
+        showToast('Imagen pegada como fotograma del GIF.', 'success');
+        return;
+      }
+    }
+    showToast('No hay ninguna imagen en el portapapeles.', 'error');
+  } catch {
+    showToast('Permiso de portapapeles denegado.', 'error');
+  }
+});
+
 document.getElementById('btnAddGifFrame').addEventListener('click', () => {
-  capturedGifFrames.push(captureCanvasFrame(mainCanvas));
-  updateFrameCounts();
+  capturedGifFrames.push(captureCanvasFrame(mainCanvas, getTargetGifSize()));
+  renderGifThumbs();
   showToast(`Fotograma ${capturedGifFrames.length} capturado.`, 'success');
 });
 
 document.getElementById('btnClearGifFrames').addEventListener('click', () => {
   capturedGifFrames = [];
-  updateFrameCounts();
+  renderGifThumbs();
   showToast('Fotogramas capturados limpiados.');
 });
 

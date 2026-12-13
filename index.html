@@ -102,7 +102,8 @@
             <button class="tool-btn" data-tool="arrow" data-help="Flecha (A): Arrastra desde el inicio hasta la punta para señalar algo en tu imagen." title="Flecha (A)">➡️<span>Flecha</span></button>
             <button class="tool-btn" data-tool="text" data-help="Texto (T): Haz clic donde quieras escribir, redacta tu texto y pulsa Aplicar." title="Texto (T)">🔤<span>Texto</span></button>
             <button class="tool-btn" data-tool="eyedropper" data-help="Cuentagotas (I): Toca cualquier parte de la imagen para copiar exactamente ese color." title="Cuentagotas (I)">💧<span>Gotero</span></button>
-            <button class="tool-btn" data-tool="crop" data-help="Recortar (X): Ajusta el recuadro sobre el lienzo con guías de tercios, elige proporción (Libre, 1:1, 16:9, 4:3) y pulsa Aplicar." title="Recortar (X)">✂️<span>Recortar</span></button>
+            <button class="tool-btn" data-tool="crop" data-help="Recortar (X): Ajusta el recuadro sobre el lienzo con guías de tercios, elige proporción (Libre, Cuadrado 1:1, 16:9, 4:3) o cambia a Lazo libre y pulsa Aplicar." title="Recortar (X)">✂️<span>Recortar</span></button>
+            <button class="tool-btn" data-tool="lasso" data-help="Lazo libre / Contorno: Dibuja a mano alzada alrededor de una persona u objeto para recortar su contorno y dejar el resto transparente." title="Selección libre / Contorno">🪢<span>Contorno</span></button>
             <button class="tool-btn tool-btn-ai" data-tool="mask" data-help="Pincel de Máscara IA (M): Pinta de morado la zona que quieres que la Inteligencia Artificial modifique." title="Pincel de Máscara IA (M)">🎭<span>Máscara</span></button>
           </div>
         </div>
@@ -141,17 +142,22 @@
 
       <!-- Lienzo Central -->
       <main class="canvas-viewport" id="canvasViewport">
-        <!-- Barra Contextual de Recorte -->
+        <!-- Barra Contextual de Recorte y Selección Libre -->
         <div id="cropToolbar" class="crop-toolbar hidden">
           <span class="crop-title">✂️ Recorte:</span>
-          <div class="crop-ratios" data-help="Proporción de recorte: Elige Libre o una proporción fija (1:1 cuadrado, 16:9 panorámico, 4:3 clásico).">
+          <div class="crop-modes" data-help="Modo de recorte: Elige Cuadro/Rectángulo para recortar en bloque, o Lazo libre para trazar el contorno de una persona u objeto.">
+            <button class="btn btn-sm active" data-crop-mode="rect">⬜ Cuadro</button>
+            <button class="btn btn-sm" data-crop-mode="lasso">🪢 Lazo libre</button>
+          </div>
+          <div class="crop-ratios" id="cropRatiosGroup" data-help="Proporción de recorte: Elige Libre o una proporción fija (Cuadrado 1:1, 16:9 panorámico, 4:3 clásico).">
             <button class="btn btn-sm active" data-ratio="free">Libre</button>
-            <button class="btn btn-sm" data-ratio="1:1">1:1</button>
+            <button class="btn btn-sm" data-ratio="1:1">Cuadrado 1:1</button>
             <button class="btn btn-sm" data-ratio="16:9">16:9</button>
             <button class="btn btn-sm" data-ratio="4:3">4:3</button>
           </div>
+          <span id="lassoHint" class="hint-text hidden">Dibuja con el cursor el contorno de la persona u objeto y pulsa Aplicar.</span>
           <div class="crop-actions">
-            <button id="btnApplyCrop" class="btn btn-sm btn-primary" data-help="Aplicar recorte: Recorta definitivamente el lienzo al área seleccionada.">✓ Aplicar</button>
+            <button id="btnApplyCrop" class="btn btn-sm btn-primary" data-help="Aplicar recorte: Recorta definitivamente el lienzo al área o contorno seleccionado.">✓ Aplicar</button>
             <button id="btnCancelCrop" class="btn btn-sm btn-ghost" data-help="Cancelar recorte: Sale del modo recorte sin modificar la imagen.">✕ Cancelar</button>
           </div>
         </div>
@@ -211,16 +217,22 @@
             </div>
             <div>
               <label for="gifMode" class="small-label">Origen:</label>
-              <select id="gifMode" class="select-sm" data-help="Origen del GIF: 'Animar imagen actual' aplica tu descripción sobre el lienzo; 'Fotogramas manuales' usa los cuadros que captures.">
+              <select id="gifMode" class="select-sm" data-help="Origen del GIF: 'Animar imagen' aplica tu descripción sobre el lienzo; 'Archivos / Fotogramas' te deja subir varias imágenes o pegar fotos para armar el GIF.">
                 <option value="auto">Animar imagen</option>
-                <option value="frames">Mis fotogramas (<span id="gifFrameCount">0</span>)</option>
+                <option value="frames">Archivos / Fotogramas (<span id="gifFrameCount">0</span>)</option>
               </select>
             </div>
           </div>
 
           <div id="manualFramesBar" class="manual-frames-bar hidden">
-            <button id="btnAddGifFrame" class="btn btn-sm btn-secondary" data-help="Capturar fotograma: Guarda el dibujo actual del lienzo como un cuadro más de tu GIF.">➕ Capturar lienzo</button>
-            <button id="btnClearGifFrames" class="btn btn-sm btn-ghost" data-help="Limpiar fotogramas: Borra los cuadros capturados para empezar de nuevo.">🗑️ Limpiar (<span id="gifFrameCountBtn">0</span>)</button>
+            <div class="manual-frames-actions">
+              <label for="gifFilesInput" class="btn btn-sm btn-primary" data-help="Subir archivos para GIF: Selecciona varias imágenes de tu PC o celular a la vez para unirlas en un GIF.">📁 Subir archivos</label>
+              <input id="gifFilesInput" type="file" accept="image/*" multiple hidden />
+              <button id="btnPasteGifFrame" class="btn btn-sm btn-secondary" data-help="Pegar imagen al GIF: Pega una imagen copiada del portapapeles directo como fotograma del GIF.">📋 Pegar</button>
+              <button id="btnAddGifFrame" class="btn btn-sm btn-secondary" data-help="Capturar lienzo: Añade el dibujo actual del lienzo como un cuadro del GIF.">➕ Lienzo</button>
+              <button id="btnClearGifFrames" class="btn btn-sm btn-ghost" data-help="Limpiar fotogramas: Borra todos los archivos/cuadros agregados.">🗑️</button>
+            </div>
+            <div id="gifThumbs" class="gif-thumbs"></div>
           </div>
 
           <button id="btnCreateGif" class="btn btn-primary btn-full" data-help="Generar GIF: Crea la animación según tus indicaciones y muestra la vista previa para descargarla.">

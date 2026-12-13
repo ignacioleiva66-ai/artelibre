@@ -136,17 +136,42 @@ export async function createAnimatedGifFromCanvas(sourceCanvas, prompt, speed = 
   return { blob, summary };
 }
 
-export function captureCanvasFrame(sourceCanvas, maxDim = 480) {
-  const { width, height } = getScaledSize(sourceCanvas.width, sourceCanvas.height, maxDim);
+export function captureCanvasFrame(sourceCanvas, targetSize = null, maxDim = 480) {
+  const w = targetSize ? targetSize.width : getScaledSize(sourceCanvas.width, sourceCanvas.height, maxDim).width;
+  const h = targetSize ? targetSize.height : getScaledSize(sourceCanvas.width, sourceCanvas.height, maxDim).height;
   const temp = document.createElement('canvas');
-  temp.width = width;
-  temp.height = height;
+  temp.width = w;
+  temp.height = h;
   const ctx = temp.getContext('2d', { willReadFrequently: true });
-  ctx.drawImage(sourceCanvas, 0, 0, width, height);
+  const scale = Math.min(w / sourceCanvas.width, h / sourceCanvas.height);
+  const dw = Math.round(sourceCanvas.width * scale);
+  const dh = Math.round(sourceCanvas.height * scale);
+  ctx.drawImage(sourceCanvas, Math.round((w - dw) / 2), Math.round((h - dh) / 2), dw, dh);
   return {
-    width,
-    height,
-    data: ctx.getImageData(0, 0, width, height).data
+    width: w,
+    height: h,
+    previewUrl: temp.toDataURL('image/png'),
+    data: ctx.getImageData(0, 0, w, h).data
+  };
+}
+
+export function imageToGifFrame(img, targetSize = null, maxDim = 480) {
+  const srcW = img.naturalWidth || img.width;
+  const srcH = img.naturalHeight || img.height;
+  const size = targetSize || getScaledSize(srcW, srcH, maxDim);
+  const temp = document.createElement('canvas');
+  temp.width = size.width;
+  temp.height = size.height;
+  const ctx = temp.getContext('2d', { willReadFrequently: true });
+  const scale = Math.min(size.width / srcW, size.height / srcH);
+  const dw = Math.round(srcW * scale);
+  const dh = Math.round(srcH * scale);
+  ctx.drawImage(img, Math.round((size.width - dw) / 2), Math.round((size.height - dh) / 2), dw, dh);
+  return {
+    width: size.width,
+    height: size.height,
+    previewUrl: temp.toDataURL('image/png'),
+    data: ctx.getImageData(0, 0, size.width, size.height).data
   };
 }
 

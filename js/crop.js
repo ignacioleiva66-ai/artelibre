@@ -1,21 +1,29 @@
 /**
- * Controlador interactivo de recorte (Crop) con guías de tercios,
- * manijas redimensionables y proporciones fijas/libres.
+ * Controlador interactivo de recorte (Crop):
+ * - Modo Rectángulo/Cuadrado con guías de tercios, manijas y proporciones (Libre, 1:1, 16:9, 4:3)
+ * - Modo Lazo libre (Contorno) para trazar el contorno de una persona u objeto y recortarlo con transparencia
  */
 export class CropController {
   constructor(editor) {
     this.editor = editor;
     this.active = false;
+    this.mode = 'rect'; // 'rect' | 'lasso'
     this.ratio = 'free';
     this.rect = { x: 0, y: 0, w: 0, h: 0 };
+    this.lassoPoints = [];
+    this.isDrawingLasso = false;
     this.dragMode = null; // 'move' | 'new' | 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w'
     this.dragStart = { x: 0, y: 0 };
     this.startRect = null;
     this.handleRadius = 10;
   }
 
-  enter() {
+  enter(mode = 'rect') {
     this.active = true;
+    this.mode = mode;
+    this.lassoPoints = [];
+    this.isDrawingLasso = false;
+
     const cw = this.editor.mainCanvas.width;
     const ch = this.editor.mainCanvas.height;
     const marginX = Math.round(cw * 0.12);
@@ -33,12 +41,26 @@ export class CropController {
   exit() {
     this.active = false;
     this.dragMode = null;
+    this.isDrawingLasso = false;
+    this.lassoPoints = [];
     this.editor.clearOverlay();
+  }
+
+  setMode(mode) {
+    this.mode = mode;
+    this.dragMode = null;
+    this.isDrawingLasso = false;
+    if (mode === 'lasso') {
+      this.lassoPoints = [];
+    } else {
+      this.enforceRatio();
+    }
+    this.render();
   }
 
   setRatio(ratio) {
     this.ratio = ratio;
-    if (this.active) {
+    if (this.active && this.mode === 'rect') {
       this.enforceRatio();
       this.render();
     }
@@ -97,6 +119,14 @@ export class CropController {
 
   startPointer(x, y) {
     if (!this.active) return;
+
+    if (this.mode === 'lasso') {
+      this.isDrawingLasso = true;
+      this.lassoPoints = [{ x, y }];
+      this.render();
+      return;
+    }
+
     this.dragMode = this.hitTest(x, y);
     this.dragStart = { x, y };
     this.startRect = { ...this.rect };
@@ -106,7 +136,19 @@ export class CropController {
   }
 
   movePointer(x, y) {
-    if (!this.active || !this.dragMode) return;
+    if (!this.active) return;
+
+    if (this.mode === 'lasso') {
+      if (!this.isDrawingLasso) return;
+      const last = this.lassoPoints[this.lassoPoints.length - 1];
+      if (!last || Math.hypot(x - last.x, y - last.y) >= 3) {
+        this.lassoPoints.push({ x, y });
+        this.render();
+      }
+      return;
+    }
+
+    if (!this.dragMode) return;
     const cw = this.editor.mainCanvas.width;
     const ch = this.editor.mainCanvas.height;
     const dx = x - this.dragStart.x;
@@ -155,6 +197,11 @@ export class CropController {
   }
 
   endPointer() {
+    if (this.mode === 'lasso') {
+      this.isDrawingLasso = false;
+      this.render();
+      return;
+    }
     this.dragMode = null;
   }
 
@@ -162,17 +209,55 @@ export class CropController {
     const ctx = this.editor.overlayCtx;
     const cw = this.editor.overlayCanvas.width;
     const ch = this.editor.overlayCanvas.height;
-    const { x, y, w, h } = this.rect;
-
     ctx.clearRect(0, 0, cw, ch);
 
-    // Sombra exterior
+    if (this.mode === 'lasso') {
+      ctx.save();
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      ctx.fillRect(0, 0, cw, ch);
+
+      if (this.lassoPoints.length > 1) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(this.lassoPoints[0].x, this.lassoPoints[0].y);
+        for (let i = 1; i < this.lassoPoints.length; i++) {
+          ctx.lineTo(this.lassoPoints[i].x, this.lassoPoints[i].y);
+        }
+        if (!this.isDrawingLasso) ctx.closePath();
+
+        // Mostrar área seleccionada sin sombra
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.fillStyle = '#000000';
+        ctx.fill();
+        ctx.restore();
+
+        // Contorno visible blanco + azul discontinuo
+        ctx.beginPath();
+        ctx.moveTo(this.lassoPoints[0].x, this.lassoPoints[0].y);
+        for (let i = 1; i < this.lassoPoints.length; i++) {
+          ctx.lineTo(this.lassoPoints[i].x, this.lassoPoints[i].y);
+        }
+        if (!this.isDrawingLasso) ctx.closePath();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(2, 3 / this.editor.zoom);
+        ctx.stroke();
+
+        ctx.setLineDash([6 / this.editor.zoom, 5 / this.editor.zoom]);
+        ctx.strokeStyle = '#3b82f6';
+        ctx.lineWidth = Math.max(1.5, 2 / this.editor.zoom);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+
+    const { x, y, w, h } = this.rect;
+
     ctx.save();
     ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
     ctx.fillRect(0, 0, cw, ch);
     ctx.clearRect(x, y, w, h);
 
-    // Borde principal
     ctx.strokeStyle = '#3b82f6';
     ctx.lineWidth = Math.max(1.5, 2 / this.editor.zoom);
     ctx.strokeRect(x, y, w, h);
@@ -203,6 +288,42 @@ export class CropController {
   }
 
   apply() {
+    if (this.mode === 'lasso') {
+      if (this.lassoPoints.length < 3) return false;
+
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const p of this.lassoPoints) {
+        if (p.x < minX) minX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y > maxY) maxY = p.y;
+      }
+
+      const sx = Math.max(0, Math.floor(minX));
+      const sy = Math.max(0, Math.floor(minY));
+      const sw = Math.max(4, Math.min(this.editor.mainCanvas.width - sx, Math.ceil(maxX - sx)));
+      const sh = Math.max(4, Math.min(this.editor.mainCanvas.height - sy, Math.ceil(maxY - sy)));
+
+      const temp = document.createElement('canvas');
+      temp.width = sw;
+      temp.height = sh;
+      const tctx = temp.getContext('2d');
+      tctx.beginPath();
+      tctx.moveTo(this.lassoPoints[0].x - sx, this.lassoPoints[0].y - sy);
+      for (let i = 1; i < this.lassoPoints.length; i++) {
+        tctx.lineTo(this.lassoPoints[i].x - sx, this.lassoPoints[i].y - sy);
+      }
+      tctx.closePath();
+      tctx.clip();
+      tctx.drawImage(this.editor.mainCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+
+      this.editor.initCanvas(sw, sh, 'transparent', false);
+      this.editor.ctx.drawImage(temp, 0, 0);
+      this.editor.pushHistory();
+      this.exit();
+      return true;
+    }
+
     const { x, y, w, h } = this.rect;
     if (w < 4 || h < 4) return false;
 
@@ -220,6 +341,22 @@ export class CropController {
   }
 
   getCropRegion() {
-    return this.active ? { ...this.rect } : null;
+    if (!this.active) return null;
+    if (this.mode === 'lasso' && this.lassoPoints.length >= 3) {
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const p of this.lassoPoints) {
+        if (p.x < minX) minX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y > maxY) maxY = p.y;
+      }
+      return {
+        x: Math.max(0, Math.floor(minX)),
+        y: Math.max(0, Math.floor(minY)),
+        w: Math.max(4, Math.ceil(maxX - minX)),
+        h: Math.max(4, Math.ceil(maxY - minY))
+      };
+    }
+    return { ...this.rect };
   }
 }
