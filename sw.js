@@ -1,4 +1,4 @@
-const CACHE_NAME = 'artelibre-pwa-v6';
+const CACHE_NAME = 'artelibre-pwa-v7';
 const APP_SHELL = [
   './',
   './index.html',
@@ -52,7 +52,7 @@ self.addEventListener('fetch', (event) => {
   // Network-First para archivos locales: siempre trae la última versión si hay internet
   if (url.origin === self.location.origin) {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: 'no-cache' })
         .then((response) => {
           if (response && response.status === 200) {
             const copy = response.clone();

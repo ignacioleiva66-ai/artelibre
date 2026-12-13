@@ -405,13 +405,13 @@ input[type="range"] {
   flex: 1;
   overflow: auto;
   display: flex;
-  align-items: center;
-  justify-content: center;
   padding: 24px;
 }
 
 .canvas-container {
   position: relative;
+  flex-shrink: 0;
+  margin: auto;
   box-shadow: var(--shadow);
   background-image:
     linear-gradient(45deg, var(--checker-a) 25%, transparent 25%),
