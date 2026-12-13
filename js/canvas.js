@@ -224,8 +224,8 @@ export class CanvasEditor {
 
     ctx.save();
     if (this.tool === 'eraser') {
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-      ctx.strokeStyle = 'rgba(239, 68, 68, 0.85)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+      ctx.strokeStyle = 'rgba(100, 116, 139, 0.9)';
     } else if (this.tool === 'mask') {
       ctx.fillStyle = 'rgba(168, 85, 247, 0.35)';
       ctx.strokeStyle = 'rgba(168, 85, 247, 0.9)';
@@ -371,8 +371,7 @@ export class CanvasEditor {
     ctx.lineJoin = 'round';
 
     if (this.tool === 'eraser') {
-      ctx.globalCompositeOperation = 'destination-out';
-      ctx.strokeStyle = 'rgba(0,0,0,1)';
+      ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = this.brushSize;
     } else if (this.tool === 'pencil') {
       ctx.strokeStyle = this.strokeColor;

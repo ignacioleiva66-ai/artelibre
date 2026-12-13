@@ -1,4 +1,4 @@
-import { CanvasEditor } from './canvas.js';
+import { CanvasEditor } from './canvas.js?v=13';
 import { CropController } from './crop.js?v=12';
 import { FloatingImageController } from './floating-image.js';
 import { runLocalOCR, runLocalBackgroundRemoval } from './ai-local.js';
