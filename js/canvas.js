@@ -1,0 +1,485 @@
+/**
+ * Módulo de gestión del lienzo HTML5, historial y herramientas de dibujo.
+ */
+export class CanvasEditor {
+  constructor({ mainCanvas, maskCanvas, overlayCanvas, container, viewport, onHistoryChange, onColorPicked, onStatusChange }) {
+    this.mainCanvas = mainCanvas;
+    this.maskCanvas = maskCanvas;
+    this.overlayCanvas = overlayCanvas;
+    this.container = container;
+    this.viewport = viewport;
+
+    this.ctx = mainCanvas.getContext('2d', { willReadFrequently: true });
+    this.maskCtx = maskCanvas.getContext('2d', { willReadFrequently: true });
+    this.overlayCtx = overlayCanvas.getContext('2d');
+
+    this.onHistoryChange = onHistoryChange || (() => {});
+    this.onColorPicked = onColorPicked || (() => {});
+    this.onStatusChange = onStatusChange || (() => {});
+
+    this.tool = 'brush';
+    this.color = '#3b82f6';
+    this.brushSize = 8;
+    this.fillShapes = false;
+    this.zoom = 1;
+
+    this.history = [];
+    this.historyIndex = -1;
+    this.maxHistory = 30;
+
+    this.isDrawing = false;
+    this.startX = 0;
+    this.startY = 0;
+    this.lastX = 0;
+    this.lastY = 0;
+    this.hasMask = false;
+
+    this.initCanvas(960, 600, '#ffffff');
+  }
+
+  initCanvas(width, height, bgColor = '#ffffff', saveHistory = true) {
+    this.mainCanvas.width = width;
+    this.mainCanvas.height = height;
+    this.maskCanvas.width = width;
+    this.maskCanvas.height = height;
+    this.overlayCanvas.width = width;
+    this.overlayCanvas.height = height;
+
+    this.ctx.clearRect(0, 0, width, height);
+    if (bgColor && bgColor !== 'transparent') {
+      this.ctx.fillStyle = bgColor;
+      this.ctx.fillRect(0, 0, width, height);
+    }
+
+    this.clearMask();
+    this.updateContainerSize();
+    this.onStatusChange({ width, height, zoom: this.zoom });
+
+    if (saveHistory) {
+      this.history = [];
+      this.historyIndex = -1;
+      this.pushHistory();
+    }
+  }
+
+  updateContainerSize() {
+    const w = Math.round(this.mainCanvas.width * this.zoom);
+    const h = Math.round(this.mainCanvas.height * this.zoom);
+    this.container.style.width = `${w}px`;
+    this.container.style.height = `${h}px`;
+  }
+
+  setZoom(newZoom) {
+    this.zoom = Math.max(0.1, Math.min(5, Number(newZoom.toFixed(2))));
+    this.updateContainerSize();
+    this.onStatusChange({
+      width: this.mainCanvas.width,
+      height: this.mainCanvas.height,
+      zoom: this.zoom
+    });
+  }
+
+  fitToViewport() {
+    const pad = 48;
+    const availW = Math.max(120, this.viewport.clientWidth - pad);
+    const availH = Math.max(120, this.viewport.clientHeight - pad);
+    const scale = Math.min(availW / this.mainCanvas.width, availH / this.mainCanvas.height, 1);
+    this.setZoom(scale);
+  }
+
+  getCanvasCoords(clientX, clientY) {
+    const rect = this.overlayCanvas.getBoundingClientRect();
+    const x = Math.round(((clientX - rect.left) / rect.width) * this.mainCanvas.width);
+    const y = Math.round(((clientY - rect.top) / rect.height) * this.mainCanvas.height);
+    return {
+      x: Math.max(0, Math.min(this.mainCanvas.width, x)),
+      y: Math.max(0, Math.min(this.mainCanvas.height, y))
+    };
+  }
+
+  pushHistory() {
+    const snapshot = {
+      width: this.mainCanvas.width,
+      height: this.mainCanvas.height,
+      imageData: this.ctx.getImageData(0, 0, this.mainCanvas.width, this.mainCanvas.height)
+    };
+    this.history = this.history.slice(0, this.historyIndex + 1);
+    this.history.push(snapshot);
+    if (this.history.length > this.maxHistory) {
+      this.history.shift();
+    }
+    this.historyIndex = this.history.length - 1;
+    this.notifyHistory();
+  }
+
+  restoreSnapshot(snapshot) {
+    if (!snapshot) return;
+    if (this.mainCanvas.width !== snapshot.width || this.mainCanvas.height !== snapshot.height) {
+      this.mainCanvas.width = snapshot.width;
+      this.mainCanvas.height = snapshot.height;
+      this.maskCanvas.width = snapshot.width;
+      this.maskCanvas.height = snapshot.height;
+      this.overlayCanvas.width = snapshot.width;
+      this.overlayCanvas.height = snapshot.height;
+      this.updateContainerSize();
+    }
+    this.ctx.putImageData(snapshot.imageData, 0, 0);
+    this.onStatusChange({
+      width: this.mainCanvas.width,
+      height: this.mainCanvas.height,
+      zoom: this.zoom
+    });
+  }
+
+  undo() {
+    if (this.historyIndex <= 0) return false;
+    this.historyIndex--;
+    this.restoreSnapshot(this.history[this.historyIndex]);
+    this.notifyHistory();
+    return true;
+  }
+
+  redo() {
+    if (this.historyIndex >= this.history.length - 1) return false;
+    this.historyIndex++;
+    this.restoreSnapshot(this.history[this.historyIndex]);
+    this.notifyHistory();
+    return true;
+  }
+
+  notifyHistory() {
+    this.onHistoryChange({
+      canUndo: this.historyIndex > 0,
+      canRedo: this.historyIndex < this.history.length - 1
+    });
+  }
+
+  clearOverlay() {
+    this.overlayCtx.clearRect(0, 0, this.overlayCanvas.width, this.overlayCanvas.height);
+  }
+
+  clearMask() {
+    this.maskCtx.clearRect(0, 0, this.maskCanvas.width, this.maskCanvas.height);
+    this.hasMask = false;
+  }
+
+  startPointer(x, y) {
+    if (this.tool === 'eyedropper') {
+      this.pickColor(x, y);
+      return;
+    }
+    if (this.tool === 'fill') {
+      this.floodFill(x, y, this.color);
+      this.pushHistory();
+      return;
+    }
+
+    this.isDrawing = true;
+    this.startX = x;
+    this.startY = y;
+    this.lastX = x;
+    this.lastY = y;
+
+    if (this.tool === 'brush' || this.tool === 'pencil' || this.tool === 'eraser') {
+      this.drawFreehandSegment(x, y, x, y);
+    } else if (this.tool === 'mask') {
+      this.drawMaskSegment(x, y, x, y);
+    }
+  }
+
+  movePointer(x, y) {
+    if (!this.isDrawing) return;
+
+    if (this.tool === 'brush' || this.tool === 'pencil' || this.tool === 'eraser') {
+      this.drawFreehandSegment(this.lastX, this.lastY, x, y);
+      this.lastX = x;
+      this.lastY = y;
+    } else if (this.tool === 'mask') {
+      this.drawMaskSegment(this.lastX, this.lastY, x, y);
+      this.lastX = x;
+      this.lastY = y;
+    } else if (['line', 'rect', 'circle', 'arrow'].includes(this.tool)) {
+      this.clearOverlay();
+      this.drawShape(this.overlayCtx, this.tool, this.startX, this.startY, x, y);
+    }
+  }
+
+  endPointer(x, y) {
+    if (!this.isDrawing) return;
+    this.isDrawing = false;
+
+    if (['line', 'rect', 'circle', 'arrow'].includes(this.tool)) {
+      this.clearOverlay();
+      this.drawShape(this.ctx, this.tool, this.startX, this.startY, x, y);
+      this.pushHistory();
+    } else if (['brush', 'pencil', 'eraser'].includes(this.tool)) {
+      this.pushHistory();
+    }
+  }
+
+  drawFreehandSegment(x1, y1, x2, y2) {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    if (this.tool === 'eraser') {
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.strokeStyle = 'rgba(0,0,0,1)';
+      ctx.lineWidth = this.brushSize;
+    } else if (this.tool === 'pencil') {
+      ctx.strokeStyle = this.color;
+      ctx.lineWidth = Math.max(1, Math.min(4, Math.round(this.brushSize / 4)));
+    } else {
+      ctx.strokeStyle = this.color;
+      ctx.lineWidth = this.brushSize;
+    }
+
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawMaskSegment(x1, y1, x2, y2) {
+    const ctx = this.maskCtx;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(168, 85, 247, 0.72)';
+    ctx.lineWidth = Math.max(10, this.brushSize * 1.8);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.restore();
+    this.hasMask = true;
+  }
+
+  drawShape(ctx, shape, x1, y1, x2, y2) {
+    ctx.save();
+    ctx.strokeStyle = this.color;
+    ctx.fillStyle = this.color;
+    ctx.lineWidth = this.brushSize;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+
+    if (shape === 'line') {
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    } else if (shape === 'rect') {
+      const rx = Math.min(x1, x2);
+      const ry = Math.min(y1, y2);
+      const rw = Math.abs(x2 - x1);
+      const rh = Math.abs(y2 - y1);
+      if (this.fillShapes) {
+        ctx.fillRect(rx, ry, rw, rh);
+      } else {
+        ctx.strokeRect(rx, ry, rw, rh);
+      }
+    } else if (shape === 'circle') {
+      const cx = (x1 + x2) / 2;
+      const cy = (y1 + y2) / 2;
+      const rx = Math.abs(x2 - x1) / 2;
+      const ry = Math.abs(y2 - y1) / 2;
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      if (this.fillShapes) ctx.fill();
+      else ctx.stroke();
+    } else if (shape === 'arrow') {
+      const headLen = Math.max(12, this.brushSize * 2.5);
+      const angle = Math.atan2(y2 - y1, x2 - x1);
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 6), y2 - headLen * Math.sin(angle - Math.PI / 6));
+      ctx.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 6), y2 - headLen * Math.sin(angle + Math.PI / 6));
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  drawText(text, x, y) {
+    if (!text.trim()) return;
+    const fontSize = Math.max(14, this.brushSize * 2.2);
+    this.ctx.save();
+    this.ctx.fillStyle = this.color;
+    this.ctx.font = `600 ${fontSize}px system-ui, -apple-system, sans-serif`;
+    this.ctx.textBaseline = 'top';
+    const lines = text.split('\n');
+    lines.forEach((line, idx) => {
+      this.ctx.fillText(line, x, y + idx * (fontSize * 1.25));
+    });
+    this.ctx.restore();
+    this.pushHistory();
+  }
+
+  pickColor(x, y) {
+    const px = Math.min(this.mainCanvas.width - 1, Math.max(0, x));
+    const py = Math.min(this.mainCanvas.height - 1, Math.max(0, y));
+    const [r, g, b, a] = this.ctx.getImageData(px, py, 1, 1).data;
+    if (a === 0) return;
+    const hex = '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
+    this.color = hex;
+    this.onColorPicked(hex);
+  }
+
+  floodFill(startX, startY, fillHex) {
+    const width = this.mainCanvas.width;
+    const height = this.mainCanvas.height;
+    if (startX < 0 || startX >= width || startY < 0 || startY >= height) return;
+
+    const imgData = this.ctx.getImageData(0, 0, width, height);
+    const data = imgData.data;
+
+    const targetIdx = (startY * width + startX) * 4;
+    const tr = data[targetIdx];
+    const tg = data[targetIdx + 1];
+    const tb = data[targetIdx + 2];
+    const ta = data[targetIdx + 3];
+
+    const fr = parseInt(fillHex.slice(1, 3), 16);
+    const fg = parseInt(fillHex.slice(3, 5), 16);
+    const fb = parseInt(fillHex.slice(5, 7), 16);
+    const fa = 255;
+
+    if (tr === fr && tg === fg && tb === fb && ta === fa) return;
+
+    const tolerance = 32;
+    const matchesTarget = (idx) =>
+      Math.abs(data[idx] - tr) <= tolerance &&
+      Math.abs(data[idx + 1] - tg) <= tolerance &&
+      Math.abs(data[idx + 2] - tb) <= tolerance &&
+      Math.abs(data[idx + 3] - ta) <= tolerance;
+
+    const stack = [[startX, startY]];
+    const visited = new Uint8Array(width * height);
+
+    while (stack.length > 0) {
+      const [cx, cy] = stack.pop();
+      let x = cx;
+      while (x >= 0 && !visited[cy * width + x] && matchesTarget((cy * width + x) * 4)) {
+        x--;
+      }
+      x++;
+
+      let spanAbove = false;
+      let spanBelow = false;
+
+      while (x < width && !visited[cy * width + x] && matchesTarget((cy * width + x) * 4)) {
+        const pos = cy * width + x;
+        visited[pos] = 1;
+        const idx = pos * 4;
+        data[idx] = fr;
+        data[idx + 1] = fg;
+        data[idx + 2] = fb;
+        data[idx + 3] = fa;
+
+        if (cy > 0) {
+          const abovePos = (cy - 1) * width + x;
+          const aboveMatch = !visited[abovePos] && matchesTarget(abovePos * 4);
+          if (!spanAbove && aboveMatch) {
+            stack.push([x, cy - 1]);
+            spanAbove = true;
+          } else if (spanAbove && !aboveMatch) {
+            spanAbove = false;
+          }
+        }
+
+        if (cy < height - 1) {
+          const belowPos = (cy + 1) * width + x;
+          const belowMatch = !visited[belowPos] && matchesTarget(belowPos * 4);
+          if (!spanBelow && belowMatch) {
+            stack.push([x, cy + 1]);
+            spanBelow = true;
+          } else if (spanBelow && !belowMatch) {
+            spanBelow = false;
+          }
+        }
+        x++;
+      }
+    }
+
+    this.ctx.putImageData(imgData, 0, 0);
+  }
+
+  loadImage(img, mode = 'replace') {
+    if (mode === 'replace') {
+      const maxDim = 2048;
+      let w = img.naturalWidth || img.width;
+      let h = img.naturalHeight || img.height;
+      if (w > maxDim || h > maxDim) {
+        const ratio = Math.min(maxDim / w, maxDim / h);
+        w = Math.round(w * ratio);
+        h = Math.round(h * ratio);
+      }
+      this.initCanvas(w, h, 'transparent', false);
+      this.ctx.drawImage(img, 0, 0, w, h);
+      this.pushHistory();
+      this.fitToViewport();
+    } else {
+      const scale = Math.min(
+        this.mainCanvas.width / (img.naturalWidth || img.width),
+        this.mainCanvas.height / (img.naturalHeight || img.height),
+        1
+      );
+      const dw = Math.round((img.naturalWidth || img.width) * scale);
+      const dh = Math.round((img.naturalHeight || img.height) * scale);
+      const dx = Math.round((this.mainCanvas.width - dw) / 2);
+      const dy = Math.round((this.mainCanvas.height - dh) / 2);
+      this.ctx.drawImage(img, dx, dy, dw, dh);
+      this.pushHistory();
+    }
+  }
+
+  async exportBlob(format = 'png') {
+    const mime = format === 'jpeg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png';
+    if (format === 'jpeg') {
+      const temp = document.createElement('canvas');
+      temp.width = this.mainCanvas.width;
+      temp.height = this.mainCanvas.height;
+      const tctx = temp.getContext('2d');
+      tctx.fillStyle = '#ffffff';
+      tctx.fillRect(0, 0, temp.width, temp.height);
+      tctx.drawImage(this.mainCanvas, 0, 0);
+      return new Promise((resolve) => temp.toBlob(resolve, mime, 0.92));
+    }
+    return new Promise((resolve) => this.mainCanvas.toBlob(resolve, mime, 0.92));
+  }
+
+  /**
+   * Genera un Blob PNG blanco/negro de la máscara para modelos de inpainting.
+   * Blanco = zona a editar, Negro = zona conservada.
+   */
+  async exportBinaryMaskBlob() {
+    const w = this.maskCanvas.width;
+    const h = this.maskCanvas.height;
+    const temp = document.createElement('canvas');
+    temp.width = w;
+    temp.height = h;
+    const tctx = temp.getContext('2d');
+    tctx.fillStyle = '#000000';
+    tctx.fillRect(0, 0, w, h);
+
+    const srcData = this.maskCtx.getImageData(0, 0, w, h).data;
+    const dstImg = tctx.getImageData(0, 0, w, h);
+    const dstData = dstImg.data;
+
+    for (let i = 0; i < srcData.length; i += 4) {
+      if (srcData[i + 3] > 20) {
+        dstData[i] = 255;
+        dstData[i + 1] = 255;
+        dstData[i + 2] = 255;
+        dstData[i + 3] = 255;
+      }
+    }
+    tctx.putImageData(dstImg, 0, 0);
+    return new Promise((resolve) => temp.toBlob(resolve, 'image/png'));
+  }
+}

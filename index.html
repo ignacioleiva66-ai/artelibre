@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Paint IA Studio — Editor de Imagen e IA</title>
+  <meta name="description" content="Aplicación web progresiva tipo MS Paint con recorte, herramientas de dibujo, OCR, eliminación de fondo e IA generativa." />
+  <meta name="theme-color" content="#3b82f6" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Barra Superior -->
+    <header class="topbar">
+      <div class="topbar-brand">
+        <img src="./icons/icon.svg" alt="Paint IA" class="brand-logo" />
+        <span class="brand-title">Paint IA</span>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btnNew" class="btn btn-ghost" title="Nuevo lienzo">
+          <span class="icon">📄</span><span class="btn-label">Nuevo</span>
+        </button>
+
+        <label for="fileInput" class="btn btn-ghost" title="Subir imagen desde el dispositivo">
+          <span class="icon">📁</span><span class="btn-label">Subir</span>
+        </label>
+        <input id="fileInput" type="file" accept="image/*" hidden />
+
+        <button id="btnPaste" class="btn btn-ghost" title="Pegar imagen del portapapeles (Ctrl+V)">
+          <span class="icon">📋</span><span class="btn-label">Pegar</span>
+        </button>
+
+        <div class="divider-v"></div>
+
+        <button id="btnUndo" class="btn btn-ghost" title="Deshacer (Ctrl+Z)" disabled>
+          <span class="icon">↩️</span><span class="btn-label">Deshacer</span>
+        </button>
+        <button id="btnRedo" class="btn btn-ghost" title="Rehacer (Ctrl+Y)" disabled>
+          <span class="icon">↪️</span><span class="btn-label">Rehacer</span>
+        </button>
+
+        <div class="divider-v"></div>
+
+        <div class="dropdown" id="downloadDropdown">
+          <button id="btnDownloadToggle" class="btn btn-primary" title="Descargar imagen">
+            <span class="icon">💾</span><span class="btn-label">Descargar ▾</span>
+          </button>
+          <div class="dropdown-menu" id="downloadMenu">
+            <button data-format="png">Descargar PNG (con transparencia)</button>
+            <button data-format="jpeg">Descargar JPG (fondo blanco)</button>
+            <button data-format="webp">Descargar WebP</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button id="btnInstallPwa" class="btn btn-accent hidden" title="Instalar aplicación">
+          <span class="icon">📲</span><span class="btn-label">Instalar</span>
+        </button>
+        <button id="btnSettings" class="btn btn-ghost" title="Ajustes de API e IA">
+          <span class="icon">⚙️</span>
+        </button>
+        <button id="btnTheme" class="btn btn-ghost" title="Cambiar tema claro/oscuro">
+          <span class="icon" id="themeIcon">☀️</span>
+        </button>
+        <button id="btnToggleRightPanel" class="btn btn-ghost mobile-only" title="Panel de IA">
+          <span class="icon">✨</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Área Principal -->
+    <div class="workspace">
+      <!-- Barra Lateral Izquierda: Herramientas -->
+      <aside class="sidebar-left" aria-label="Herramientas de dibujo">
+        <div class="tool-section">
+          <span class="section-label">Herramientas</span>
+          <div class="tool-grid" id="toolGrid">
+            <button class="tool-btn active" data-tool="brush" title="Pincel (B)">🖌️<span>Pincel</span></button>
+            <button class="tool-btn" data-tool="pencil" title="Lápiz (P)">✏️<span>Lápiz</span></button>
+            <button class="tool-btn" data-tool="eraser" title="Borrador (E)">🧽<span>Borrador</span></button>
+            <button class="tool-btn" data-tool="fill" title="Bote de pintura (G)">🪣<span>Relleno</span></button>
+            <button class="tool-btn" data-tool="line" title="Línea (L)">📏<span>Línea</span></button>
+            <button class="tool-btn" data-tool="rect" title="Rectángulo (R)">⬜<span>Rect.</span></button>
+            <button class="tool-btn" data-tool="circle" title="Círculo / Elipse (C)">⭕<span>Círculo</span></button>
+            <button class="tool-btn" data-tool="arrow" title="Flecha (A)">➡️<span>Flecha</span></button>
+            <button class="tool-btn" data-tool="text" title="Texto (T)">🔤<span>Texto</span></button>
+            <button class="tool-btn" data-tool="eyedropper" title="Cuentagotas (I)">💧<span>Gotero</span></button>
+            <button class="tool-btn" data-tool="crop" title="Recortar (X)">✂️<span>Recortar</span></button>
+            <button class="tool-btn tool-btn-ai" data-tool="mask" title="Pincel de Máscara IA (M)">🎭<span>Máscara</span></button>
+          </div>
+        </div>
+
+        <div class="tool-section">
+          <span class="section-label">Color</span>
+          <div class="color-picker-row">
+            <input type="color" id="colorPicker" value="#3b82f6" title="Selector de color" />
+            <span id="colorHex" class="mono-tag">#3B82F6</span>
+          </div>
+          <div class="swatches" id="colorSwatches"></div>
+        </div>
+
+        <div class="tool-section">
+          <div class="range-header">
+            <span class="section-label">Grosor</span>
+            <span id="brushSizeValue" class="mono-tag">8 px</span>
+          </div>
+          <input type="range" id="brushSize" min="1" max="60" value="8" />
+          <label class="checkbox-row">
+            <input type="checkbox" id="fillShapes" />
+            <span>Rellenar formas</span>
+          </label>
+        </div>
+
+        <div class="tool-section">
+          <span class="section-label">Zoom</span>
+          <div class="zoom-controls">
+            <button id="btnZoomOut" class="btn btn-sm" title="Alejar">−</button>
+            <span id="zoomLabel" class="mono-tag">100%</span>
+            <button id="btnZoomIn" class="btn btn-sm" title="Acercar">+</button>
+          </div>
+          <button id="btnZoomFit" class="btn btn-sm btn-full" title="Ajustar al espacio">Ajustar vista</button>
+        </div>
+      </aside>
+
+      <!-- Lienzo Central -->
+      <main class="canvas-viewport" id="canvasViewport">
+        <!-- Barra Contextual de Recorte -->
+        <div id="cropToolbar" class="crop-toolbar hidden">
+          <span class="crop-title">✂️ Recorte:</span>
+          <div class="crop-ratios">
+            <button class="btn btn-sm active" data-ratio="free">Libre</button>
+            <button class="btn btn-sm" data-ratio="1:1">1:1</button>
+            <button class="btn btn-sm" data-ratio="16:9">16:9</button>
+            <button class="btn btn-sm" data-ratio="4:3">4:3</button>
+          </div>
+          <div class="crop-actions">
+            <button id="btnApplyCrop" class="btn btn-sm btn-primary">✓ Aplicar</button>
+            <button id="btnCancelCrop" class="btn btn-sm btn-ghost">✕ Cancelar</button>
+          </div>
+        </div>
+
+        <div class="canvas-stage-scroll" id="canvasStageScroll">
+          <div class="canvas-container" id="canvasContainer">
+            <canvas id="mainCanvas"></canvas>
+            <canvas id="maskCanvas"></canvas>
+            <canvas id="overlayCanvas"></canvas>
+            <div id="textInputBox" class="text-input-box hidden">
+              <textarea id="canvasTextInput" rows="2" placeholder="Escribe aquí..."></textarea>
+              <div class="text-input-actions">
+                <button id="btnConfirmText" class="btn btn-sm btn-primary">Aplicar</button>
+                <button id="btnCancelText" class="btn btn-sm btn-ghost">Cancelar</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Barra de Estado -->
+        <footer class="statusbar">
+          <span id="statusTool">Herramienta: Pincel</span>
+          <span id="statusCoords">X: 0, Y: 0</span>
+          <span id="statusDims">960 × 600 px</span>
+        </footer>
+      </main>
+
+      <!-- Panel Derecho: IA Local y Estudio Generativo -->
+      <aside class="sidebar-right" id="sidebarRight" aria-label="Herramientas de Inteligencia Artificial">
+        <!-- IA Local -->
+        <section class="panel-card">
+          <div class="panel-header">
+            <h2>🧠 IA Local en Navegador</h2>
+            <span class="badge">Privado</span>
+          </div>
+
+          <div id="localAiProgressWrap" class="progress-wrap hidden">
+            <div class="progress-info">
+              <span id="localAiStatus">Cargando modelo...</span>
+              <span id="localAiPercent">0%</span>
+            </div>
+            <div class="progress-bar">
+              <div id="localAiBar" class="progress-fill"></div>
+            </div>
+          </div>
+
+          <div class="ai-block">
+            <div class="ai-row-between">
+              <label for="ocrScope" class="small-label">Ámbito OCR:</label>
+              <select id="ocrScope" class="select-sm">
+                <option value="full">Toda la imagen</option>
+                <option value="crop">Área recortada</option>
+              </select>
+            </div>
+            <button id="btnOcr" class="btn btn-secondary btn-full">
+              🔍 Extraer texto (OCR)
+            </button>
+            <div id="ocrResultBox" class="ocr-result hidden">
+              <textarea id="ocrTextOutput" rows="4" readonly placeholder="El texto detectado aparecerá aquí..."></textarea>
+              <button id="btnCopyOcr" class="btn btn-sm btn-primary btn-full">📋 Copiar texto</button>
+            </div>
+          </div>
+
+          <div class="divider-h"></div>
+
+          <div class="ai-block">
+            <button id="btnRemoveBg" class="btn btn-secondary btn-full">
+              🪄 Quitar fondo (Transparencia)
+            </button>
+            <p class="hint-text">Carga bajo demanda de Tesseract.js (spa/eng) y @imgly/background-removal.</p>
+          </div>
+        </section>
+
+        <!-- Estudio de IA Generativa -->
+        <section class="panel-card">
+          <div class="panel-header">
+            <h2>✨ Estudio de IA Generativa</h2>
+          </div>
+
+          <div class="tabs">
+            <button class="tab-btn active" data-tab="create">Crear imagen</button>
+            <button class="tab-btn" data-tab="edit">Editar zona (Máscara)</button>
+          </div>
+
+          <!-- Pestaña Crear Imagen -->
+          <div class="tab-content active" id="tabCreate">
+            <label for="genPrompt" class="small-label">Describe la imagen (Prompt):</label>
+            <textarea id="genPrompt" rows="3" placeholder="Ej: Un gato astronauta pintado al óleo sobre un planeta neón..."></textarea>
+
+            <div class="form-row">
+              <div>
+                <label for="genRatio" class="small-label">Tamaño:</label>
+                <select id="genRatio" class="select-sm">
+                  <option value="1:1">1:1 (1024×1024)</option>
+                  <option value="16:9">16:9 (1280×720)</option>
+                  <option value="9:16">9:16 (720×1280)</option>
+                </select>
+              </div>
+              <div>
+                <label for="genInsertMode" class="small-label">Al insertar:</label>
+                <select id="genInsertMode" class="select-sm">
+                  <option value="replace">Reemplazar lienzo</option>
+                  <option value="overlay">Superponer</option>
+                </select>
+              </div>
+            </div>
+
+            <button id="btnGenerateImage" class="btn btn-primary btn-full">
+              🎨 Generar con Pollinations.ai
+            </button>
+            <p class="hint-text">Gratuito, sin API key requerida.</p>
+          </div>
+
+          <!-- Pestaña Editar Zona (Máscara IA) -->
+          <div class="tab-content" id="tabEdit">
+            <div class="mask-controls">
+              <button id="btnSelectMaskTool" class="btn btn-secondary btn-full">
+                🎭 Activar Pincel de Máscara
+              </button>
+              <button id="btnClearMask" class="btn btn-sm btn-ghost btn-full">
+                🧹 Limpiar máscara
+              </button>
+            </div>
+
+            <label for="inpaintPrompt" class="small-label">Describe el cambio en la zona pintada:</label>
+            <textarea id="inpaintPrompt" rows="3" placeholder="Ej: Cambiar la chaqueta por una de cuero rojo, añadir gafas de sol..."></textarea>
+
+            <div class="hf-status-row">
+              <span id="hfKeyStatus" class="hint-text">API Key HF: No configurada</span>
+              <button id="btnOpenSettingsInline" class="link-btn">Configurar</button>
+            </div>
+
+            <button id="btnInpaint" class="btn btn-primary btn-full">
+              🪄 Aplicar edición IA (Hugging Face)
+            </button>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Modal: Nuevo Lienzo -->
+  <div id="modalNewCanvas" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalNewTitle">
+    <div class="modal-card">
+      <h3 id="modalNewTitle">Nuevo lienzo</h3>
+      <div class="form-grid">
+        <label>
+          <span>Ancho (px)</span>
+          <input type="number" id="newWidth" value="960" min="64" max="4096" />
+        </label>
+        <label>
+          <span>Alto (px)</span>
+          <input type="number" id="newHeight" value="600" min="64" max="4096" />
+        </label>
+        <label class="full-col">
+          <span>Fondo inicial</span>
+          <select id="newBg">
+            <option value="#ffffff">Blanco</option>
+            <option value="transparent">Transparente</option>
+            <option value="#0f172a">Oscuro (#0F172A)</option>
+          </select>
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button id="btnCancelNew" class="btn btn-ghost">Cancelar</button>
+        <button id="btnConfirmNew" class="btn btn-primary">Crear lienzo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Ajustes -->
+  <div id="modalSettings" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalSettingsTitle">
+    <div class="modal-card">
+      <h3 id="modalSettingsTitle">⚙️ Ajustes de IA Generativa</h3>
+      <p class="hint-text">
+        Para usar <strong>Editar zona (Máscara IA)</strong>, ingresa tu token gratuito de
+        <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer">Hugging Face</a>.
+        Se guarda únicamente en el <code>localStorage</code> de tu navegador.
+      </p>
+      <div class="form-grid">
+        <label class="full-col">
+          <span>API Key de Hugging Face (hf_...)</span>
+          <input type="password" id="hfApiKeyInput" placeholder="hf_xxxxxxxxxxxxxxxxxxxxxxxx" autocomplete="off" />
+        </label>
+        <label class="full-col">
+          <span>Modelo de Inpainting</span>
+          <input type="text" id="hfModelInput" value="diffusers/stable-diffusion-xl-1.0-inpainting-0.1" />
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button id="btnCloseSettings" class="btn btn-ghost">Cerrar</button>
+        <button id="btnSaveSettings" class="btn btn-primary">Guardar ajustes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notificaciones Toast -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
