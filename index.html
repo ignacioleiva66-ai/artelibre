@@ -9,7 +9,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-  <link rel="stylesheet" href="./styles.css?v=13" />
+  <link rel="stylesheet" href="./styles.css?v=14" />
 </head>
 <body>
   <div class="app-shell">
@@ -297,7 +297,10 @@
           <div id="gifPreviewBox" class="gif-preview-box hidden">
             <img id="gifPreviewImg" alt="Vista previa del GIF" />
             <p id="gifSummaryText" class="hint-text"></p>
-            <button id="btnDownloadGif" class="btn btn-sm btn-accent btn-full" data-help="Descargar GIF: Guarda el archivo .gif animado en tu dispositivo.">💾 Descargar .GIF</button>
+            <div class="gif-export-actions">
+              <button id="btnDownloadGif" class="btn btn-sm btn-accent" data-help="Descargar GIF: Guarda el archivo .gif animado en tu dispositivo.">💾 Descargar .GIF</button>
+              <button id="btnShareGifWhatsApp" class="btn btn-sm btn-whatsapp" data-help="Enviar a WhatsApp: En celular abre el menú para enviarlo directo por WhatsApp; en PC descarga el GIF y abre WhatsApp Web para arrastrarlo al chat.">📲 WhatsApp</button>
+            </div>
           </div>
         </section>
         </div>
@@ -514,6 +517,6 @@
   <!-- Notificaciones Toast -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=13"></script>
+  <script type="module" src="./js/app.js?v=14"></script>
 </body>
 </html>

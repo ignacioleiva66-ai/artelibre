@@ -1078,6 +1078,17 @@ body.help-mode-active [data-help]:hover {
   background: var(--bg-panel);
 }
 
+.gif-export-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.btn-whatsapp {
+  background: #16a34a;
+  color: #ffffff;
+}
+
 .hidden {
   display: none !important;
 }

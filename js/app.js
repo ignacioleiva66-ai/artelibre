@@ -998,6 +998,7 @@ const btnDownloadGif = document.getElementById('btnDownloadGif');
 
 let capturedGifFrames = [];
 let currentGifUrl = null;
+let currentGifBlob = null;
 let gifZoneRect = null;
 const gifZoneBadge = document.getElementById('gifZoneBadge');
 
@@ -1145,6 +1146,7 @@ btnCreateGif.addEventListener('click', async () => {
         : await createAnimatedGifFromCanvas(sourceForGif, gifPrompt.value, gifSpeed.value);
 
     if (currentGifUrl) URL.revokeObjectURL(currentGifUrl);
+    currentGifBlob = result.blob;
     currentGifUrl = URL.createObjectURL(result.blob);
     gifPreviewImg.src = currentGifUrl;
     gifSummaryText.textContent = result.summary;
@@ -1165,4 +1167,30 @@ btnDownloadGif.addEventListener('click', () => {
   a.download = `artelibre-${Date.now()}.gif`;
   a.click();
   showToast('GIF descargado correctamente.', 'success');
+});
+
+document.getElementById('btnShareGifWhatsApp').addEventListener('click', async () => {
+  if (!currentGifBlob || !currentGifUrl) return;
+  const file = new File([currentGifBlob], `artelibre-${Date.now()}.gif`, { type: 'image/gif' });
+
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({
+        files: [file],
+        title: 'GIF creado en ArteLibre',
+        text: 'Mira este GIF que hice con ArteLibre'
+      });
+      return;
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+    }
+  }
+
+  // Respaldo para PC: descarga el GIF y abre WhatsApp Web para arrastrarlo al chat
+  const a = document.createElement('a');
+  a.href = currentGifUrl;
+  a.download = file.name;
+  a.click();
+  window.open('https://web.whatsapp.com/', '_blank', 'noopener');
+  showToast('GIF descargado. Arrástralo o adjúntalo en tu chat de WhatsApp Web.', 'info');
 });
