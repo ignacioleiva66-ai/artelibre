@@ -1,4 +1,4 @@
-const CACHE_NAME = 'artelibre-pwa-v2';
+const CACHE_NAME = 'artelibre-pwa-v3';
 const APP_SHELL = [
   './',
   './index.html',
@@ -48,18 +48,18 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Network-First para archivos locales: siempre trae la última versión si hay internet
   if (url.origin === self.location.origin) {
     event.respondWith(
-      caches.match(request).then((cached) => {
-        if (cached) return cached;
-        return fetch(request).then((response) => {
+      fetch(request)
+        .then((response) => {
           if (response && response.status === 200) {
             const copy = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
           }
           return response;
-        });
-      })
+        })
+        .catch(() => caches.match(request))
     );
   }
 });
