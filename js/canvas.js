@@ -22,6 +22,8 @@ export class CanvasEditor {
     this.secondaryColor = '#ffffff';
     this.strokeColor = this.color;
     this.brushSize = 8;
+    this.stabilizer = 3; // Nivel de suavizado de trazo (0 = sin suavizado, 10 = máximo)
+    this.usePressure = true; // Sensibilidad a la presión para lápiz/tablet
     this.fillShapes = false;
     this.zoom = 1;
 
@@ -34,6 +36,9 @@ export class CanvasEditor {
     this.startY = 0;
     this.lastX = 0;
     this.lastY = 0;
+    this.smoothX = 0;
+    this.smoothY = 0;
+    this.preStrokeSnapshot = null;
     this.hasMask = false;
 
     this.initCanvas(960, 600, '#ffffff');
@@ -251,6 +256,12 @@ export class CanvasEditor {
     ctx.lineWidth = Math.max(1, 1.5 / this.zoom);
     ctx.stroke();
 
+    // Punto central preciso para saber exactamente dónde apunta el centro del pincel
+    ctx.fillStyle = this.tool === 'eraser' ? '#475569' : '#ffffff';
+    ctx.beginPath();
+    ctx.arc(x, y, Math.max(1, 1.5 / this.zoom), 0, Math.PI * 2);
+    ctx.fill();
+
     if (showLabel) {
       const label = `${Math.round(strokeW)} px`;
       ctx.globalAlpha = 0.9;
@@ -278,7 +289,29 @@ export class CanvasEditor {
     }, 1100);
   }
 
-  startPointer(x, y, button = 0) {
+  /**
+   * Calcula el grosor real aplicando presión del lápiz cuando está disponible.
+   */
+  getPressureWidth(baseWidth, pressure = 0.5, pointerType = 'mouse') {
+    if (!this.usePressure || pointerType === 'mouse') return baseWidth;
+    const clampedP = Math.max(0.05, Math.min(1, pressure || 0.5));
+    return Math.max(1, baseWidth * (0.25 + clampedP * 1.15));
+  }
+
+  /**
+   * Cancela un trazo en curso (útil si el usuario apoya un segundo dedo para hacer zoom).
+   */
+  cancelStroke() {
+    if (!this.isDrawing) return;
+    this.isDrawing = false;
+    if (this.preStrokeSnapshot) {
+      this.restoreSnapshot(this.preStrokeSnapshot);
+      this.preStrokeSnapshot = null;
+    }
+    this.clearOverlay();
+  }
+
+  startPointer(x, y, button = 0, pressure = 0.5, pointerType = 'mouse') {
     const activeColor = button === 2 ? this.secondaryColor : this.color;
     this.strokeColor = activeColor;
 
@@ -292,14 +325,25 @@ export class CanvasEditor {
       return;
     }
 
+    // Guardamos una copia rápida por si entra un segundo dedo (gesto táctil)
+    if (['brush', 'pencil', 'eraser', 'spray'].includes(this.tool)) {
+      this.preStrokeSnapshot = {
+        width: this.mainCanvas.width,
+        height: this.mainCanvas.height,
+        imageData: this.ctx.getImageData(0, 0, this.mainCanvas.width, this.mainCanvas.height)
+      };
+    }
+
     this.isDrawing = true;
     this.startX = x;
     this.startY = y;
     this.lastX = x;
     this.lastY = y;
+    this.smoothX = x;
+    this.smoothY = y;
 
     if (this.tool === 'brush' || this.tool === 'pencil' || this.tool === 'eraser') {
-      this.drawFreehandSegment(x, y, x, y);
+      this.drawFreehandSegment(x, y, x, y, pressure, pointerType);
     } else if (this.tool === 'spray') {
       this.drawSpray(x, y);
     } else if (this.tool === 'mask') {
@@ -307,42 +351,58 @@ export class CanvasEditor {
     }
   }
 
-  movePointer(x, y) {
+  movePointer(x, y, pressure = 0.5, pointerType = 'mouse') {
     if (!this.isDrawing) {
       this.drawToolPreviewAt(x, y);
       return;
     }
 
+    // Estabilizador de trazo (filtro exponencial según el nivel 0-10)
+    let targetX = x;
+    let targetY = y;
+    if (this.stabilizer > 0 && ['brush', 'pencil', 'eraser', 'mask'].includes(this.tool)) {
+      const factor = Math.max(0.14, 1 - this.stabilizer * 0.085);
+      this.smoothX += (x - this.smoothX) * factor;
+      this.smoothY += (y - this.smoothY) * factor;
+      targetX = this.smoothX;
+      targetY = this.smoothY;
+    }
+
     if (this.tool === 'brush' || this.tool === 'pencil' || this.tool === 'eraser') {
-      this.drawFreehandSegment(this.lastX, this.lastY, x, y);
-      this.lastX = x;
-      this.lastY = y;
-      this.drawToolPreviewAt(x, y);
+      this.drawFreehandSegment(this.lastX, this.lastY, targetX, targetY, pressure, pointerType);
+      this.lastX = targetX;
+      this.lastY = targetY;
+      this.drawToolPreviewAt(targetX, targetY);
     } else if (this.tool === 'spray') {
       this.drawSpray(x, y);
       this.lastX = x;
       this.lastY = y;
       this.drawToolPreviewAt(x, y);
     } else if (this.tool === 'mask') {
-      this.drawMaskSegment(this.lastX, this.lastY, x, y);
-      this.lastX = x;
-      this.lastY = y;
-      this.drawToolPreviewAt(x, y);
+      this.drawMaskSegment(this.lastX, this.lastY, targetX, targetY);
+      this.lastX = targetX;
+      this.lastY = targetY;
+      this.drawToolPreviewAt(targetX, targetY);
     } else if (['line', 'rect', 'circle', 'arrow'].includes(this.tool)) {
       this.clearOverlay();
       this.drawShape(this.overlayCtx, this.tool, this.startX, this.startY, x, y);
     }
   }
 
-  endPointer(x, y) {
+  endPointer(x, y, pressure = 0.5, pointerType = 'mouse') {
     if (!this.isDrawing) return;
     this.isDrawing = false;
+    this.preStrokeSnapshot = null;
 
     if (['line', 'rect', 'circle', 'arrow'].includes(this.tool)) {
       this.clearOverlay();
       this.drawShape(this.ctx, this.tool, this.startX, this.startY, x, y);
       this.pushHistory();
     } else if (['brush', 'pencil', 'eraser', 'spray'].includes(this.tool)) {
+      // Completar el tramo final suavizado hasta el punto exacto donde se soltó
+      if (this.stabilizer > 0 && this.tool !== 'spray') {
+        this.drawFreehandSegment(this.lastX, this.lastY, x, y, pressure, pointerType);
+      }
       this.pushHistory();
     }
     this.drawToolPreviewAt(x, y);
@@ -364,7 +424,7 @@ export class CanvasEditor {
     ctx.restore();
   }
 
-  drawFreehandSegment(x1, y1, x2, y2) {
+  drawFreehandSegment(x1, y1, x2, y2, pressure = 0.5, pointerType = 'mouse') {
     const ctx = this.ctx;
     ctx.save();
     ctx.lineCap = 'round';
@@ -372,13 +432,14 @@ export class CanvasEditor {
 
     if (this.tool === 'eraser') {
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = this.brushSize;
+      ctx.lineWidth = this.getPressureWidth(this.brushSize, pressure, pointerType);
     } else if (this.tool === 'pencil') {
       ctx.strokeStyle = this.strokeColor;
-      ctx.lineWidth = Math.max(1, Math.min(4, Math.round(this.brushSize / 4)));
+      const basePencil = Math.max(1, Math.min(4, Math.round(this.brushSize / 4)));
+      ctx.lineWidth = this.getPressureWidth(basePencil, pressure, pointerType);
     } else {
       ctx.strokeStyle = this.strokeColor;
-      ctx.lineWidth = this.brushSize;
+      ctx.lineWidth = this.getPressureWidth(this.brushSize, pressure, pointerType);
     }
 
     ctx.beginPath();

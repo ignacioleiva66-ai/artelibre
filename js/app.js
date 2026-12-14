@@ -1,4 +1,4 @@
-import { CanvasEditor } from './canvas.js?v=13';
+import { CanvasEditor } from './canvas.js?v=15';
 import { CropController } from './crop.js?v=12';
 import { FloatingImageController } from './floating-image.js';
 import { runLocalOCR, runLocalBackgroundRemoval } from './ai-local.js';
@@ -51,7 +51,11 @@ const secondaryColorPicker = document.getElementById('secondaryColorPicker');
 const colorHex = document.getElementById('colorHex');
 const brushSize = document.getElementById('brushSize');
 const brushSizeInput = document.getElementById('brushSizeInput');
+const stabilizerRange = document.getElementById('stabilizerRange');
+const stabilizerValue = document.getElementById('stabilizerValue');
+const pressureToggle = document.getElementById('pressureToggle');
 const fillShapes = document.getElementById('fillShapes');
+const canvasStageScroll = document.getElementById('canvasStageScroll');
 const zoomLabel = document.getElementById('zoomLabel');
 
 const statusTool = document.getElementById('statusTool');
@@ -176,6 +180,10 @@ function selectTool(toolName) {
   document.querySelectorAll('.tool-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.tool === toolName);
   });
+  overlayCanvas.classList.toggle(
+    'cursor-hidden',
+    ['brush', 'pencil', 'spray', 'eraser', 'mask'].includes(toolName)
+  );
   statusTool.textContent = `Herramienta: ${TOOL_LABELS[toolName] || toolName}`;
 
   if (isCropOrLasso(toolName)) {
@@ -235,6 +243,15 @@ function updateBrushSize(val) {
 brushSize.addEventListener('input', (e) => updateBrushSize(e.target.value));
 brushSizeInput.addEventListener('input', (e) => updateBrushSize(e.target.value));
 
+stabilizerRange.addEventListener('input', (e) => {
+  editor.stabilizer = Number(e.target.value);
+  stabilizerValue.textContent = String(editor.stabilizer);
+});
+
+pressureToggle.addEventListener('change', (e) => {
+  editor.usePressure = e.target.checked;
+});
+
 fillShapes.addEventListener('change', (e) => {
   editor.fillShapes = e.target.checked;
 });
@@ -244,10 +261,58 @@ document.getElementById('btnZoomIn').addEventListener('click', () => editor.setZ
 document.getElementById('btnZoomOut').addEventListener('click', () => editor.setZoom(editor.zoom - 0.15));
 document.getElementById('btnZoomFit').addEventListener('click', () => editor.fitToViewport());
 
-// Puntero sobre el lienzo (soporta clic izquierdo Color 1 y derecho Color 2)
+// Puntero sobre el lienzo: soporta Color 1/2, presión lápiz, Espacio+arrastrar y gestos con 2 dedos
 overlayCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
+const activePointers = new Map();
+let pinchState = null;
+let isSpaceHeld = false;
+let isPanningWithSpace = false;
+let spacePanStart = { x: 0, y: 0, scrollLeft: 0, scrollTop: 0 };
+
+function getPinchMetrics() {
+  const pts = Array.from(activePointers.values());
+  const dx = pts[1].clientX - pts[0].clientX;
+  const dy = pts[1].clientY - pts[0].clientY;
+  return {
+    dist: Math.max(1, Math.hypot(dx, dy)),
+    midX: (pts[0].clientX + pts[1].clientX) / 2,
+    midY: (pts[0].clientY + pts[1].clientY) / 2
+  };
+}
+
 overlayCanvas.addEventListener('pointerdown', (e) => {
+  activePointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+
+  // Dos dedos: cancelar trazo accidental y comenzar pellizco + desplazamiento
+  if (activePointers.size === 2) {
+    editor.cancelStroke();
+    const m = getPinchMetrics();
+    pinchState = {
+      dist: m.dist,
+      zoom: editor.zoom,
+      midX: m.midX,
+      midY: m.midY,
+      scrollLeft: canvasStageScroll.scrollLeft,
+      scrollTop: canvasStageScroll.scrollTop
+    };
+    return;
+  }
+
+  // Espacio + arrastrar para mover la vista con mouse
+  if (isSpaceHeld && e.button === 0) {
+    isPanningWithSpace = true;
+    overlayCanvas.setPointerCapture(e.pointerId);
+    overlayCanvas.classList.add('pan-active');
+    spacePanStart = {
+      x: e.clientX,
+      y: e.clientY,
+      scrollLeft: canvasStageScroll.scrollLeft,
+      scrollTop: canvasStageScroll.scrollTop
+    };
+    return;
+  }
+
   if (e.button !== 0 && e.button !== 2) return;
   overlayCanvas.setPointerCapture(e.pointerId);
   const { x, y } = editor.getCanvasCoords(e.clientX, e.clientY);
@@ -268,11 +333,31 @@ overlayCanvas.addEventListener('pointerdown', (e) => {
   } else if (isCropOrLasso(editor.tool)) {
     cropper.startPointer(x, y);
   } else {
-    editor.startPointer(x, y, e.button);
+    editor.startPointer(x, y, e.button, e.pressure, e.pointerType);
   }
 });
 
 overlayCanvas.addEventListener('pointermove', (e) => {
+  if (activePointers.has(e.pointerId)) {
+    activePointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+  }
+
+  // Pellizco para zoom y desplazamiento con 2 dedos
+  if (activePointers.size >= 2 && pinchState) {
+    const m = getPinchMetrics();
+    const scale = m.dist / pinchState.dist;
+    editor.setZoom(pinchState.zoom * scale);
+    canvasStageScroll.scrollLeft = pinchState.scrollLeft - (m.midX - pinchState.midX);
+    canvasStageScroll.scrollTop = pinchState.scrollTop - (m.midY - pinchState.midY);
+    return;
+  }
+
+  if (isPanningWithSpace) {
+    canvasStageScroll.scrollLeft = spacePanStart.scrollLeft - (e.clientX - spacePanStart.x);
+    canvasStageScroll.scrollTop = spacePanStart.scrollTop - (e.clientY - spacePanStart.y);
+    return;
+  }
+
   const { x, y } = editor.getCanvasCoords(e.clientX, e.clientY);
   statusCoords.textContent = `X: ${x}, Y: ${y}`;
   if (floatingImage.active) {
@@ -280,20 +365,32 @@ overlayCanvas.addEventListener('pointermove', (e) => {
   } else if (isCropOrLasso(editor.tool)) {
     cropper.movePointer(x, y);
   } else {
-    editor.movePointer(x, y);
+    editor.movePointer(x, y, e.pressure, e.pointerType);
   }
 });
 
-overlayCanvas.addEventListener('pointerup', (e) => {
+function handlePointerFinish(e) {
+  activePointers.delete(e.pointerId);
+  if (activePointers.size < 2) {
+    pinchState = null;
+  }
+  if (isPanningWithSpace) {
+    isPanningWithSpace = false;
+    overlayCanvas.classList.remove('pan-active');
+    return;
+  }
   const { x, y } = editor.getCanvasCoords(e.clientX, e.clientY);
   if (floatingImage.active) {
     floatingImage.endPointer();
   } else if (isCropOrLasso(editor.tool)) {
     cropper.endPointer();
   } else {
-    editor.endPointer(x, y);
+    editor.endPointer(x, y, e.pressure, e.pointerType);
   }
-});
+}
+
+overlayCanvas.addEventListener('pointerup', handlePointerFinish);
+overlayCanvas.addEventListener('pointercancel', handlePointerFinish);
 
 overlayCanvas.addEventListener('pointerleave', () => {
   if (!editor.isDrawing && !floatingImage.active && !isCropOrLasso(editor.tool)) {
@@ -891,22 +988,61 @@ document.getElementById('btnSaveSettings').addEventListener('click', () => {
 });
 refreshHfStatus();
 
+// Modal de Atajos de Teclado
+const modalShortcuts = document.getElementById('modalShortcuts');
+document.getElementById('btnShortcuts').addEventListener('click', () => {
+  modalShortcuts.classList.remove('hidden');
+});
+document.getElementById('btnCloseShortcuts').addEventListener('click', () => {
+  modalShortcuts.classList.add('hidden');
+});
+
 // Atajos de teclado
 window.addEventListener('keydown', (e) => {
-  if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
 
-  if (e.ctrlKey && e.key.toLowerCase() === 'z') {
+  if (e.code === 'Space') {
     e.preventDefault();
-    editor.undo();
-  } else if (e.ctrlKey && e.key.toLowerCase() === 'y') {
+    if (!isSpaceHeld) {
+      isSpaceHeld = true;
+      overlayCanvas.classList.add('pan-ready');
+    }
+    return;
+  }
+
+  const key = e.key.toLowerCase();
+  if (e.ctrlKey && key === 'z') {
+    e.preventDefault();
+    if (e.shiftKey) editor.redo();
+    else editor.undo();
+  } else if (e.ctrlKey && key === 'y') {
     e.preventDefault();
     editor.redo();
-  } else if (e.key === 'Escape' && editor.tool === 'crop') {
-    cropper.exit();
-    cropToolbar.classList.add('hidden');
-    selectTool('brush');
+  } else if (!e.ctrlKey && !e.altKey) {
+    if (key === 'b') selectTool('brush');
+    else if (key === 'p') selectTool('pencil');
+    else if (key === 'e') selectTool('eraser');
+    else if (key === 'g') selectTool('fill');
+    else if (e.key === '[') updateBrushSize(editor.brushSize - (editor.brushSize <= 6 ? 1 : 2));
+    else if (e.key === ']') updateBrushSize(editor.brushSize + (editor.brushSize < 6 ? 1 : 2));
+    else if (e.key === 'Escape' && isCropOrLasso(editor.tool)) {
+      cropper.exit();
+      cropToolbar.classList.add('hidden');
+      selectTool('brush');
+    }
   }
 });
+
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'Space') {
+    isSpaceHeld = false;
+    isPanningWithSpace = false;
+    overlayCanvas.classList.remove('pan-ready', 'pan-active');
+  }
+});
+
+// Activar cursor real para el pincel inicial
+overlayCanvas.classList.add('cursor-hidden');
 
 // PWA: Service Worker e Instalación
 if ('serviceWorker' in navigator) {

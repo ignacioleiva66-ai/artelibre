@@ -9,7 +9,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-  <link rel="stylesheet" href="./styles.css?v=14" />
+  <link rel="stylesheet" href="./styles.css?v=15" />
 </head>
 <body>
   <div class="app-shell">
@@ -62,6 +62,9 @@
       </div>
 
       <div class="topbar-right">
+        <button id="btnShortcuts" class="btn btn-ghost" data-help="Atajos de teclado: Abre la lista rápida de teclas para dibujar más rápido (B, E, G, [, ], Espacio, Ctrl+Z)." title="Atajos de teclado">
+          <span class="icon">⌨️</span><span class="btn-label">Atajos</span>
+        </button>
         <button id="btnHelpMode" class="btn btn-help" data-help="Botón de Ayuda (?): Mientras esté encendido, toca cualquier botón o herramienta para leer cómo se usa. Vuelve a tocar (?) para apagarlo." title="Modo Ayuda interactiva (?)">
           <span class="icon">❓</span><span class="btn-label">Ayuda</span>
         </button>
@@ -135,6 +138,15 @@
             <input type="number" id="brushSizeInput" class="size-num-input" min="1" max="200" value="8" title="Tamaño exacto del trazo en px" />
           </div>
           <input type="range" id="brushSize" min="1" max="120" value="8" />
+          <div class="range-header" data-help="Estabilizador: Suaviza el pulso al dibujar líneas curvas. 0 es trazo directo y 10 es suavizado máximo.">
+            <span class="section-label">Estabilizador</span>
+            <span id="stabilizerValue" class="mono-tag">3</span>
+          </div>
+          <input type="range" id="stabilizerRange" min="0" max="10" value="3" />
+          <label class="checkbox-row" data-help="Presión lápiz: Si dibujas con lápiz óptico o tablet gráfica, el grosor cambia según cuánto presiones.">
+            <input type="checkbox" id="pressureToggle" checked />
+            <span>Presión lápiz</span>
+          </label>
           <label class="checkbox-row">
             <input type="checkbox" id="fillShapes" />
             <span>Rellenar formas</span>
@@ -488,6 +500,28 @@
     </div>
   </div>
 
+  <!-- Modal: Atajos de Teclado -->
+  <div id="modalShortcuts" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalShortcutsTitle">
+    <div class="modal-card">
+      <h3 id="modalShortcutsTitle">⌨️ Atajos de teclado y gestos</h3>
+      <ul class="shortcuts-list">
+        <li><span>Deshacer</span><kbd>Ctrl + Z</kbd></li>
+        <li><span>Rehacer</span><kbd>Ctrl + Y</kbd></li>
+        <li><span>Pincel</span><kbd>B</kbd></li>
+        <li><span>Lápiz</span><kbd>P</kbd></li>
+        <li><span>Borrador</span><kbd>E</kbd></li>
+        <li><span>Bote de pintura (Relleno)</span><kbd>G</kbd></li>
+        <li><span>Achicar / Agrandar trazo</span><kbd>[</kbd> / <kbd>]</kbd></li>
+        <li><span>Mover la vista del lienzo</span><kbd>Espacio + arrastrar</kbd></li>
+        <li><span>Zoom y mover en táctil</span><kbd>Pellizco / 2 dedos</kbd></li>
+        <li><span>Pegar imagen</span><kbd>Ctrl + V</kbd></li>
+      </ul>
+      <div class="modal-actions">
+        <button id="btnCloseShortcuts" class="btn btn-primary">Entendido</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal: Ajustes -->
   <div id="modalSettings" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalSettingsTitle">
     <div class="modal-card">
@@ -517,6 +551,6 @@
   <!-- Notificaciones Toast -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=14"></script>
+  <script type="module" src="./js/app.js?v=15"></script>
 </body>
 </html>

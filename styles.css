@@ -542,6 +542,46 @@ input[type="range"] {
   touch-action: none;
 }
 
+#overlayCanvas.cursor-hidden {
+  cursor: none;
+}
+
+#overlayCanvas.pan-ready {
+  cursor: grab !important;
+}
+
+#overlayCanvas.pan-active {
+  cursor: grabbing !important;
+}
+
+.shortcuts-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shortcuts-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.84rem;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.shortcuts-list kbd {
+  background: var(--bg-app);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.76rem;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
 .text-input-box {
   position: absolute;
   z-index: 15;
